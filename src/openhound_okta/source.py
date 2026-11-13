@@ -14,6 +14,7 @@ from .resources import (
     organization,
     policies,
 )
+from .saml_eligibility import configured_saml_group_eligibility_mode
 from .source_context import (
     APPLICATION_GROUP_ASSIGNMENTS_MIN_PAGE_SIZE,
     APPLICATION_GROUP_ASSIGNMENTS_PAGE_SIZE,
@@ -80,6 +81,11 @@ def source(
     Returns:
         Tuple of DLT resources and transformers registered for Okta.
     """
+
+    # Validate the shared collect/convert setting here as well as in conversion.
+    # Collection remains graph-shape neutral, but an invalid value must not allow
+    # a raw snapshot to proceed under an accidental future cutover configuration.
+    configured_saml_group_eligibility_mode(dlt.config.get)
 
     if not 1 <= application_users_page_size <= APPLICATION_USERS_PAGE_SIZE:
         raise ValueError(
