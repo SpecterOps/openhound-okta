@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -5,6 +6,7 @@ import duckdb
 import pytest
 
 import openhound_okta.transforms as transforms_module
+from openhound_okta.sql_queries import SQL_TRANSFORMS_PATH, read_sql
 from openhound_okta.transforms import USERS_ID_INDEX_NAME, ensure_users_id_index
 
 
@@ -124,10 +126,10 @@ def test_users_id_index_ignores_same_name_in_another_schema() -> None:
     connection.close()
 
 
-def test_transforms_creates_users_index_before_derived_work(
+def test_transforms_runs_preprocessing_in_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Create the index before executing the SQL files in their explicit order."""
+    """Run the users index, staging SQL, group mapping, and Role SQL in order."""
     calls = []
     connection = Mock()
     connection.execute.side_effect = lambda query: calls.append(query)
@@ -137,6 +139,11 @@ def test_transforms_creates_users_index_before_derived_work(
         lambda con, schema: calls.append((con, schema)),
     )
 
+    monkeypatch.setattr(
+        transforms_module,
+        "aws_group_mapping",
+        lambda con, schema: calls.append(("aws_group_mapping", con, schema)),
+    )
     transforms_module.transforms(connection, "tenant_schema")
 
     filenames = [
@@ -157,16 +164,32 @@ def test_transforms_creates_users_index_before_derived_work(
         "40_non_admin_users.sql",
         "50_non_admin_groups.sql",
         "60_non_admin_apps.sql",
+        "70_ensure_aws_source_tables.sql",
+        "73_aws_group_mapping_plans.sql",
+        "74_aws_group_mapping.sql",
     ]
-    assert calls == [(connection, "tenant_schema")] + [
-        (transforms_module.SQL_TRANSFORMS_PATH / name)
-        .read_text(encoding="utf-8")
-        .replace("__SCHEMA__", "tenant_schema")
-        for name in filenames
+
+    def render_sql(name: str) -> str:
+        """Read the expected SQL for the requested tenant schema."""
+        return (
+            (SQL_TRANSFORMS_PATH / name)
+            .read_text(encoding="utf-8")
+            .replace("__SCHEMA__", "tenant_schema")
+        )
+
+    assert calls == [
+        (connection, "tenant_schema"),
+        *(render_sql(name) for name in filenames),
+        ("aws_group_mapping", connection, "tenant_schema"),
+        render_sql("80_aws_role_sources.sql"),
+        render_sql("81_aws_role_sources_index.sql"),
     ]
 
 
-@pytest.mark.parametrize("filename", transforms_module.SQL_TRANSFORMS_FILES)
+@pytest.mark.parametrize(
+    "filename",
+    transforms_module.SQL_TRANSFORMS_FILES + transforms_module.AWS_ROLE_SOURCES_FILES,
+)
 @pytest.mark.parametrize(
     "error_type", (duckdb.CatalogException, duckdb.BinderException)
 )
@@ -175,15 +198,22 @@ def test_transforms_propagates_sql_errors(
 ) -> None:
     """Every SQL transform propagates catalog and binder errors."""
     error = error_type("SQL error")
+    query_with_error = read_sql(filename, transforms_module.DEFAULT_SCHEMA)
+
+    def execute(query: str) -> None:
+        """Raise the error when preprocessing reaches the selected file."""
+        if query == query_with_error:
+            raise error
+
     connection = Mock()
-    connection.execute.side_effect = error
+    connection.execute.side_effect = execute
     monkeypatch.setattr(transforms_module, "ensure_users_id_index", Mock())
-    monkeypatch.setattr(transforms_module, "SQL_TRANSFORMS_FILES", (filename,))
+    monkeypatch.setattr(transforms_module, "aws_group_mapping", Mock())
 
     with pytest.raises(error_type) as raised:
         transforms_module.transforms(connection)
     assert raised.value is error
-    connection.execute.assert_called_once()
+    connection.execute.assert_called_with(query_with_error)
 
 
 @pytest.mark.parametrize("schema", ("okta", "tenant_schema"))
@@ -283,3 +313,44 @@ def test_sql_transforms_succeed_with_fixtures() -> None:
                     ).fetchall()
                     == rows
                 )
+
+
+def test_group_mapping_isolates_a_pattern_rejected_by_duckdb() -> None:
+    """A rejected application filter leaves the other app's mapping intact."""
+    common = {
+        "useGroupMapping": True,
+        "appFilter": "okta",
+        "roleValuePattern": (
+            "arn:aws:iam::${accountid}:saml-provider/Example,"
+            "arn:aws:iam::${accountid}:role/${role}"
+        ),
+    }
+    with duckdb.connect(":memory:") as connection:
+        _create_users_table(connection)
+        connection.execute(
+            "CREATE TABLE okta.groups (id VARCHAR, profile JSON, type VARCHAR, _embedded JSON)"
+        )
+        connection.execute(
+            "INSERT INTO okta.groups VALUES (?, ?, 'OKTA_GROUP', '{}')",
+            ["group-1", json.dumps({"name": "ReadOnly#000000000000"})],
+        )
+        connection.execute(
+            "CREATE TABLE okta.applications (id VARCHAR, name VARCHAR, settings JSON)"
+        )
+        for app_id, pattern in (
+            ("bad", r"(?{{role}}\w+)#(?{{accountid}}\d{3,1})"),
+            ("good", r"(?{{role}}\w+)#(?{{accountid}}\d+)"),
+        ):
+            connection.execute(
+                "INSERT INTO okta.applications VALUES (?, 'amazon_aws', ?)",
+                [app_id, json.dumps({"app": common | {"groupFilter": pattern}})],
+            )
+
+        transforms_module.transforms(connection)
+
+        assert connection.execute(
+            "SELECT app_id, reason FROM okta.aws_group_mapping_plans ORDER BY app_id"
+        ).fetchall() == [("bad", "group_filter_unsupported"), ("good", None)]
+        assert connection.execute(
+            "SELECT app_id, group_id FROM okta.aws_group_mapping"
+        ).fetchall() == [("good", "group-1")]

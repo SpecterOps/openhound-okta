@@ -1,21 +1,17 @@
 """Run the collector's preprocessing SQL in its declared order."""
 
-from pathlib import Path
 from typing import Final
 
 import duckdb
+
+from openhound_okta.saml_aws_group_mapping import aws_group_mapping
+from openhound_okta.sql_queries import read_sql
 
 DEFAULT_SCHEMA: Final[str] = "okta"
 """DuckDB schema the collection phase loads the Okta tables into."""
 
 USERS_ID_INDEX_NAME: Final[str] = "users_id_idx"
 """Name of the non-unique users(id) index created by ensure_users_id_index."""
-
-SQL_TRANSFORMS_PATH: Final[Path] = Path(__file__).parent / "sql"
-"""Directory holding the preprocessing SQL files."""
-
-SCHEMA_PLACEHOLDER: Final[str] = "__SCHEMA__"
-"""Token in the SQL files that is replaced with the target schema name."""
 
 SQL_TRANSFORMS_FILES: Final[tuple[str, ...]] = (
     "05_ensure_admin_source_tables.sql",
@@ -35,8 +31,11 @@ SQL_TRANSFORMS_FILES: Final[tuple[str, ...]] = (
     "40_non_admin_users.sql",
     "50_non_admin_groups.sql",
     "60_non_admin_apps.sql",
+    "70_ensure_aws_source_tables.sql",
+    "73_aws_group_mapping_plans.sql",
+    "74_aws_group_mapping.sql",
 )
-"""Preprocessing SQL files in execution order.
+"""Preprocessing SQL files to run before the AWS group mapping step.
 
 The 11 and 2x files fill principals_with_admin_roles, one per admin source.
 Okta lets only super admins manage users or groups that hold admin
@@ -48,8 +47,15 @@ does not turn admins into valid edge targets: the privileged user inventory
 failed page, and user_role_assignments is derived from it.
 
 A resource that yielded no rows leaves no table, so the 05 file first creates
-the admin source tables that are absent.
+the admin source tables that are absent. The 70 file provides the
+AWS input tables and views. The 73 and 74 files create the staging tables.
 """
+
+AWS_ROLE_SOURCES_FILES: Final[tuple[str, str]] = (
+    "80_aws_role_sources.sql",
+    "81_aws_role_sources_index.sql",
+)
+"""Materialize and index the AWS Role evidence after group mapping."""
 
 
 def ensure_users_id_index(
@@ -121,9 +127,7 @@ def transforms(con: duckdb.DuckDBPyConnection, schema: str = DEFAULT_SCHEMA) -> 
     """
     ensure_users_id_index(con, schema)
     for filename in SQL_TRANSFORMS_FILES:
-        query: str = (
-            (SQL_TRANSFORMS_PATH / filename)
-            .read_text(encoding="utf-8")
-            .replace(SCHEMA_PLACEHOLDER, schema)
-        )
-        con.execute(query)
+        con.execute(read_sql(filename, schema))
+    aws_group_mapping(con, schema)
+    for filename in AWS_ROLE_SOURCES_FILES:
+        con.execute(read_sql(filename, schema))
