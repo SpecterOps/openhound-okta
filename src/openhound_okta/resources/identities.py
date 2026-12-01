@@ -312,6 +312,11 @@ def all_resources(
     group_memberships_resource = groups_resource | group_memberships(ctx)
     factor_resources: tuple[DltResource, ...]
     if limit_user_mfa_collection:
+        logger.warning(
+            "limit_user_mfa_collection=true: MFA factors are collected only for "
+            "privileged users, so authentication_factors stays null for all "
+            "other users"
+        )
         factor_resources = (
             privileged_users_resource | user_factors(ctx),
             group_memberships_resource | admin_group_member_factors(ctx),

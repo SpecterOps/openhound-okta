@@ -662,6 +662,13 @@ def all_resources(
     api_services_resource = api_services(ctx)
     application_users_resource = applications_resource | application_users(ctx)
     if limit_app_user_collection:
+        logger.warning(
+            "limit_app_user_collection=true: application users are collected "
+            "only for %d always-collected app types and %d listed applications, "
+            "so app assignment edges for other applications will be missing",
+            len(ALWAYS_COLLECTED_APP_USERS),
+            len(app_user_collection_app_ids or ()),
+        )
         application_users_resource.add_filter(
             app_user_collection_filter(frozenset(app_user_collection_app_ids or ())),
             insert_at=0,

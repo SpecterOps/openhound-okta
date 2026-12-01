@@ -146,6 +146,12 @@ def test_transforms_creates_users_index_before_derived_work(
         "21_insert_user_role_assignments.sql",
         "22_insert_group_role_assignments.sql",
         "23_insert_client_role_assignments.sql",
+        "24_insert_admin_group_members.sql",
+        "25_insert_role_assigned_group_members.sql",
+        "26_insert_resource_set_users.sql",
+        "27_insert_resource_set_group_members.sql",
+        "28_insert_resource_set_groups.sql",
+        "29_insert_resource_set_applications.sql",
         "30_deduplicate_admin_principals.sql",
         "40_non_admin_users.sql",
         "50_non_admin_groups.sql",
@@ -244,6 +250,8 @@ def test_sql_transforms_succeed_with_fixtures() -> None:
             "user_role_assignments": "user_role_assignments.json",
             "group_role_assignments": "group_role_assignments.json",
             "client_role_assignments": "client_role_assignments.json",
+            "group_memberships": "group_memberships.json",
+            "resource_set_role_assignments": "resource_set_role_assignments.json",
         }
         for table, filename in fixtures.items():
             connection.execute(
@@ -251,10 +259,6 @@ def test_sql_transforms_succeed_with_fixtures() -> None:
                 [str(fixture_directory / filename)],
             )
 
-        for table in ("group_memberships", "resource_set_role_assignments"):
-            connection.execute(f"CREATE TABLE okta.{table} (id VARCHAR, extra VARCHAR)")
-            connection.execute(f"INSERT INTO okta.{table} VALUES ('existing', 'data')")
-        tables = (*fixtures, "group_memberships", "resource_set_role_assignments")
         snapshots = {
             table: (
                 connection.execute(f"DESCRIBE okta.{table}").fetchall(),
@@ -262,7 +266,7 @@ def test_sql_transforms_succeed_with_fixtures() -> None:
                     f"SELECT * FROM okta.{table} ORDER BY ALL"
                 ).fetchall(),
             )
-            for table in tables
+            for table in fixtures
         }
 
         for _ in range(2):
