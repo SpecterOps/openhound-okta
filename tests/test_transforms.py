@@ -159,21 +159,48 @@ def test_transforms_creates_users_index_before_derived_work(
 
 
 @pytest.mark.parametrize("filename", transforms_module.SQL_TRANSFORMS_FILES)
+@pytest.mark.parametrize(
+    "error_type", (duckdb.CatalogException, duckdb.BinderException)
+)
 def test_transforms_propagates_sql_errors(
-    monkeypatch: pytest.MonkeyPatch, filename: str
+    monkeypatch: pytest.MonkeyPatch, filename: str, error_type: type[Exception]
 ) -> None:
-    """No SQL file, including a role-source insert, silently skips failures."""
-    error = duckdb.CatalogException("missing source table")
+    """Only catalog errors from the optional admin-principal inserts are skipped."""
+    error = error_type("SQL error")
     connection = Mock()
     connection.execute.side_effect = error
     monkeypatch.setattr(transforms_module, "ensure_users_id_index", Mock())
     monkeypatch.setattr(transforms_module, "SQL_TRANSFORMS_FILES", (filename,))
 
-    with pytest.raises(duckdb.CatalogException) as raised:
+    if error_type is duckdb.CatalogException and "_insert_" in filename:
+        transforms_module.transforms(connection)
+    else:
+        with pytest.raises(error_type) as raised:
+            transforms_module.transforms(connection)
+        assert raised.value is error
+    connection.execute.assert_called_once()
+
+
+def test_transforms_continues_without_admin_role_source_tables() -> None:
+    """Missing admin-role sources do not prevent non-admin tables being built."""
+    with duckdb.connect(":memory:") as connection:
+        connection.execute("CREATE SCHEMA okta")
+        for table in ("users", "groups", "applications"):
+            connection.execute(f"CREATE TABLE okta.{table} (id VARCHAR)")
+            connection.execute(f"INSERT INTO okta.{table} VALUES ('normal')")
+
         transforms_module.transforms(connection)
 
-    assert raised.value is error
-    connection.execute.assert_called_once()
+        assert (
+            connection.execute(
+                "SELECT * FROM okta.principals_with_admin_roles"
+            ).fetchall()
+            == []
+        )
+        for table in ("non_admin_users", "non_admin_groups", "non_admin_apps"):
+            assert connection.execute(f"SELECT id FROM okta.{table}").fetchall() == [
+                ("normal",)
+            ]
 
 
 def test_sql_transforms_succeed_with_fixtures() -> None:
