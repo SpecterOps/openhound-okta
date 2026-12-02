@@ -8,6 +8,7 @@ USERS_ID_INDEX_NAME = "users_id_idx"
 SQL_TRANSFORMS_PATH = Path(__file__).parent / "sql"
 SCHEMA_PLACEHOLDER = "__SCHEMA__"
 SQL_TRANSFORMS_FILES = (
+    "05_ensure_admin_source_tables.sql",
     "10_principals_with_admin_roles.sql",
     "20_insert_privileged_users.sql",
     "21_insert_user_role_assignments.sql",
@@ -55,15 +56,4 @@ def transforms(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
             .read_text(encoding="utf-8")
             .replace(SCHEMA_PLACEHOLDER, schema)
         )
-        try:
-            con.execute(query)
-        except duckdb.CatalogException:
-            # Admin-role source tables may be absent from a collection, this matches with the original implementation
-            # but we may want to make this more generic for all transformations
-            if filename not in (
-                "20_insert_privileged_users.sql",
-                "21_insert_user_role_assignments.sql",
-                "22_insert_group_role_assignments.sql",
-                "23_insert_client_role_assignments.sql",
-            ):
-                raise
+        con.execute(query)
