@@ -273,6 +273,7 @@ def test_admin_principal_transform_uses_privileged_user_inventory():
     con.execute("CREATE SCHEMA okta")
     for table in ("users", "groups", "applications"):
         con.execute(f"CREATE TABLE okta.{table} (id VARCHAR)")
+    con.execute("ALTER TABLE okta.groups ADD COLUMN _embedded JSON")
     con.execute("CREATE TABLE okta.privileged_users (id VARCHAR)")
     con.execute(
         "CREATE TABLE okta.user_role_assignments "
@@ -325,6 +326,7 @@ def test_non_admin_users_excludes_inherited_admins_from_privileged_inventory():
     con.execute("CREATE TABLE okta.users (id VARCHAR)")
     for table in ("groups", "applications"):
         con.execute(f"CREATE TABLE okta.{table} (id VARCHAR)")
+    con.execute("ALTER TABLE okta.groups ADD COLUMN _embedded JSON")
     for table in ("group_role_assignments", "client_role_assignments"):
         con.execute(
             f"CREATE TABLE okta.{table} "
@@ -359,6 +361,7 @@ def test_non_admin_users_excludes_admin_group_members_missing_from_inventory():
     con.execute("CREATE TABLE okta.users (id VARCHAR)")
     for table in ("groups", "applications"):
         con.execute(f"CREATE TABLE okta.{table} (id VARCHAR)")
+    con.execute("ALTER TABLE okta.groups ADD COLUMN _embedded JSON")
     con.execute("CREATE TABLE okta.privileged_users (id VARCHAR)")
     con.execute(
         "CREATE TABLE okta.group_memberships "
@@ -382,12 +385,35 @@ def test_non_admin_users_excludes_admin_group_members_missing_from_inventory():
     ).fetchall() == [("plain-user",)]
 
 
+def test_non_admin_groups_excludes_flagged_groups_without_role_assignments():
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA okta")
+    for table in ("users", "groups", "applications"):
+        con.execute(f"CREATE TABLE okta.{table} (id VARCHAR)")
+    con.execute("ALTER TABLE okta.groups ADD COLUMN _embedded JSON")
+    con.execute(
+        "INSERT INTO okta.groups VALUES "
+        """('admin-group', '{"stats": {"hasAdminPrivilege": true}}'), """
+        """('plain-group', '{"stats": {"hasAdminPrivilege": false}}')"""
+    )
+
+    transforms(con)
+
+    assert con.execute(
+        "SELECT id FROM okta.principals_with_admin_roles WHERE principal_type = 'group'"
+    ).fetchall() == [("admin-group",)]
+    assert con.execute("SELECT id FROM okta.non_admin_groups").fetchall() == [
+        ("plain-group",)
+    ]
+
+
 def test_non_admin_users_excludes_members_of_role_assigned_groups_without_flag():
     con = duckdb.connect()
     con.execute("CREATE SCHEMA okta")
     con.execute("CREATE TABLE okta.users (id VARCHAR)")
     for table in ("groups", "applications"):
         con.execute(f"CREATE TABLE okta.{table} (id VARCHAR)")
+    con.execute("ALTER TABLE okta.groups ADD COLUMN _embedded JSON")
     con.execute(
         "CREATE TABLE okta.group_memberships "
         "(id VARCHAR, group_id VARCHAR, group_has_admin_privilege BOOLEAN)"
@@ -428,7 +454,7 @@ def test_admin_principal_transform_classifies_resource_set_binding_assignees():
     con = duckdb.connect()
     con.execute("CREATE SCHEMA okta")
     con.execute("CREATE TABLE okta.users (id VARCHAR)")
-    con.execute("CREATE TABLE okta.groups (id VARCHAR)")
+    con.execute("CREATE TABLE okta.groups (id VARCHAR, _embedded JSON)")
     con.execute("CREATE TABLE okta.applications (id VARCHAR)")
     con.execute(
         "CREATE TABLE okta.group_memberships "
@@ -441,7 +467,7 @@ def test_admin_principal_transform_classifies_resource_set_binding_assignees():
     con.execute(
         "INSERT INTO okta.users VALUES ('bound-user'), ('member-user'), ('plain-user')"
     )
-    con.execute("INSERT INTO okta.groups VALUES ('bound-group'), ('plain-group')")
+    con.execute("INSERT INTO okta.groups (id) VALUES ('bound-group'), ('plain-group')")
     con.execute("INSERT INTO okta.applications VALUES ('bound-app'), ('plain-app')")
     con.execute(
         "INSERT INTO okta.group_memberships VALUES "

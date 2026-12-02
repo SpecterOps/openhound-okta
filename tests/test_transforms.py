@@ -142,6 +142,7 @@ def test_transforms_creates_users_index_before_derived_work(
     filenames = [
         "05_ensure_admin_source_tables.sql",
         "10_principals_with_admin_roles.sql",
+        "11_insert_admin_groups.sql",
         "20_insert_privileged_users.sql",
         "21_insert_user_role_assignments.sql",
         "22_insert_group_role_assignments.sql",
@@ -193,6 +194,7 @@ def test_transforms_continues_without_admin_role_source_tables(schema: str) -> N
         for table in ("users", "groups", "applications"):
             connection.execute(f"CREATE TABLE {schema}.{table} (id VARCHAR)")
             connection.execute(f"INSERT INTO {schema}.{table} VALUES ('normal')")
+        connection.execute(f"ALTER TABLE {schema}.groups ADD COLUMN _embedded JSON")
 
         transforms_module.transforms(connection, schema)
 

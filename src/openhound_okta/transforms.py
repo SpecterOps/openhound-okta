@@ -20,6 +20,7 @@ SCHEMA_PLACEHOLDER: Final[str] = "__SCHEMA__"
 SQL_TRANSFORMS_FILES: Final[tuple[str, ...]] = (
     "05_ensure_admin_source_tables.sql",
     "10_principals_with_admin_roles.sql",
+    "11_insert_admin_groups.sql",
     "20_insert_privileged_users.sql",
     "21_insert_user_role_assignments.sql",
     "22_insert_group_role_assignments.sql",
@@ -37,10 +38,10 @@ SQL_TRANSFORMS_FILES: Final[tuple[str, ...]] = (
 )
 """Preprocessing SQL files in execution order.
 
-The 2x files fill principals_with_admin_roles, one per admin source. Okta lets
-only super admins manage users or groups that hold admin privileges, whether
-a user holds the role directly or through an admin group, so both kinds of
-user must be excluded from the targets of management edges.
+The 11 and 2x files fill principals_with_admin_roles, one per admin source.
+Okta lets only super admins manage users or groups that hold admin
+privileges, whether a user holds the role directly or through an admin group,
+so both kinds of user must be excluded from the targets of management edges.
 The user sources overlap on purpose, so that a missing or truncated source
 does not turn admins into valid edge targets: the privileged user inventory
 (GET /api/v1/iam/assignees/users) is a single listing that ends on the first
