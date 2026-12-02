@@ -1,3 +1,6 @@
+from pathlib import Path
+from unittest.mock import Mock
+
 import duckdb
 import pytest
 
@@ -121,29 +124,156 @@ def test_users_id_index_ignores_same_name_in_another_schema() -> None:
     connection.close()
 
 
-def test_transforms_creates_users_index_before_derived_work(monkeypatch) -> None:
+def test_transforms_creates_users_index_before_derived_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Create the index before executing the SQL files in their explicit order."""
     calls = []
-    for name in (
-        "principals_with_admin_roles",
-        "insert_principals_with_admin_roles",
-        "non_admin_users",
-        "non_admin_groups",
-        "non_admin_apps",
+    connection = Mock()
+    connection.execute.side_effect = lambda query: calls.append(query)
+    monkeypatch.setattr(
+        transforms_module,
         "ensure_users_id_index",
-    ):
-        monkeypatch.setattr(
-            transforms_module,
-            name,
-            lambda connection, schema, name=name: calls.append(name),
-        )
+        lambda con, schema: calls.append((con, schema)),
+    )
 
-    transforms_module.transforms(object(), "tenant_schema")
+    transforms_module.transforms(connection, "tenant_schema")
 
-    assert calls == [
-        "ensure_users_id_index",
-        "principals_with_admin_roles",
-        "insert_principals_with_admin_roles",
-        "non_admin_users",
-        "non_admin_groups",
-        "non_admin_apps",
+    filenames = [
+        "05_ensure_admin_source_tables.sql",
+        "10_principals_with_admin_roles.sql",
+        "20_insert_privileged_users.sql",
+        "21_insert_user_role_assignments.sql",
+        "22_insert_group_role_assignments.sql",
+        "23_insert_client_role_assignments.sql",
+        "30_deduplicate_admin_principals.sql",
+        "40_non_admin_users.sql",
+        "50_non_admin_groups.sql",
+        "60_non_admin_apps.sql",
     ]
+    assert calls == [(connection, "tenant_schema")] + [
+        (transforms_module.SQL_TRANSFORMS_PATH / name)
+        .read_text(encoding="utf-8")
+        .replace("__SCHEMA__", "tenant_schema")
+        for name in filenames
+    ]
+
+
+@pytest.mark.parametrize("filename", transforms_module.SQL_TRANSFORMS_FILES)
+@pytest.mark.parametrize(
+    "error_type", (duckdb.CatalogException, duckdb.BinderException)
+)
+def test_transforms_propagates_sql_errors(
+    monkeypatch: pytest.MonkeyPatch, filename: str, error_type: type[Exception]
+) -> None:
+    """Every SQL transform propagates catalog and binder errors."""
+    error = error_type("SQL error")
+    connection = Mock()
+    connection.execute.side_effect = error
+    monkeypatch.setattr(transforms_module, "ensure_users_id_index", Mock())
+    monkeypatch.setattr(transforms_module, "SQL_TRANSFORMS_FILES", (filename,))
+
+    with pytest.raises(error_type) as raised:
+        transforms_module.transforms(connection)
+    assert raised.value is error
+    connection.execute.assert_called_once()
+
+
+@pytest.mark.parametrize("schema", ("okta", "tenant_schema"))
+def test_transforms_continues_without_admin_role_source_tables(schema: str) -> None:
+    """Missing admin-role sources do not prevent non-admin tables being built."""
+    with duckdb.connect(":memory:") as connection:
+        connection.execute(f"CREATE SCHEMA {schema}")
+        for table in ("users", "groups", "applications"):
+            connection.execute(f"CREATE TABLE {schema}.{table} (id VARCHAR)")
+            connection.execute(f"INSERT INTO {schema}.{table} VALUES ('normal')")
+
+        transforms_module.transforms(connection, schema)
+
+        role_columns = [
+            ("id", "VARCHAR"),
+            ("source_id", "VARCHAR"),
+            ("status", "VARCHAR"),
+            ("assignment_type", "VARCHAR"),
+        ]
+        placeholders = {
+            "privileged_users": [("id", "VARCHAR")],
+            "user_role_assignments": role_columns,
+            "group_role_assignments": role_columns,
+            "client_role_assignments": role_columns,
+            "group_memberships": [
+                ("id", "VARCHAR"),
+                ("group_id", "VARCHAR"),
+                ("group_has_admin_privilege", "BOOLEAN"),
+            ],
+            "resource_set_role_assignments": [
+                ("id", "VARCHAR"),
+                ("resource_set_id", "VARCHAR"),
+                ("assignee_id", "VARCHAR"),
+            ],
+        }
+        for table, columns in placeholders.items():
+            description = connection.execute(f"DESCRIBE {schema}.{table}").fetchall()
+            assert [(row[0], row[1]) for row in description] == columns
+            assert (
+                connection.execute(f"SELECT * FROM {schema}.{table}").fetchall() == []
+            )
+
+        assert (
+            connection.execute(
+                f"SELECT * FROM {schema}.principals_with_admin_roles"
+            ).fetchall()
+            == []
+        )
+        for table in ("non_admin_users", "non_admin_groups", "non_admin_apps"):
+            assert connection.execute(
+                f"SELECT id FROM {schema}.{table}"
+            ).fetchall() == [("normal",)]
+
+
+def test_sql_transforms_succeed_with_fixtures() -> None:
+    """Preprocessing preserves existing source schemas and data on repeated runs."""
+    with duckdb.connect(":memory:") as connection:
+        connection.execute("CREATE SCHEMA okta")
+        fixture_directory = Path(__file__).parent / "test_data" / "transforms"
+        fixtures = {
+            "users": "users.json",
+            "groups": "groups.json",
+            "applications": "applications.json",
+            "privileged_users": "privileged_users.json",
+            "user_role_assignments": "user_role_assignments.json",
+            "group_role_assignments": "group_role_assignments.json",
+            "client_role_assignments": "client_role_assignments.json",
+        }
+        for table, filename in fixtures.items():
+            connection.execute(
+                f"CREATE TABLE okta.{table} AS SELECT * FROM read_json(?)",
+                [str(fixture_directory / filename)],
+            )
+
+        for table in ("group_memberships", "resource_set_role_assignments"):
+            connection.execute(f"CREATE TABLE okta.{table} (id VARCHAR, extra VARCHAR)")
+            connection.execute(f"INSERT INTO okta.{table} VALUES ('existing', 'data')")
+        tables = (*fixtures, "group_memberships", "resource_set_role_assignments")
+        snapshots = {
+            table: (
+                connection.execute(f"DESCRIBE okta.{table}").fetchall(),
+                connection.execute(
+                    f"SELECT * FROM okta.{table} ORDER BY ALL"
+                ).fetchall(),
+            )
+            for table in tables
+        }
+
+        for _ in range(2):
+            transforms_module.transforms(connection)
+            for table, (columns, rows) in snapshots.items():
+                assert (
+                    connection.execute(f"DESCRIBE okta.{table}").fetchall() == columns
+                )
+                assert (
+                    connection.execute(
+                        f"SELECT * FROM okta.{table} ORDER BY ALL"
+                    ).fetchall()
+                    == rows
+                )
