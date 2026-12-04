@@ -55,20 +55,34 @@ may purge their BloodHound instance when a clean graph is needed.
 ## SAML attribute values from group expressions
 
 A SAML attribute statement can list expressions that each test one group and
-give one fixed value. AWS uses this form for the `Role` attribute. The producer
-writes the values of each user as one `SAML_HasClaimValue` edge on the claim
-mapping. The values are the union of the tests that pass for that user.
+give one or more fixed values. Okta can use these expressions to supply the
+AWS `Role` attribute.
+The producer writes the values of each user as one `SAML_HasClaimValue` edge
+on the claim mapping. The values are the union of the tests that pass for
+that user.
 
-Each list element must have this exact form, with double-quoted literals that
-contain no quote or backslash:
+Use one of these forms for all the group tests in the statement. Use
+double-quoted literals with no quote or backslash in the text.
 
 ```text
 isMemberOfGroupName("<group name>") ? "<value>" : null
-isMemberOfGroup("<group ID>") ? "<value>" : null
+isMemberOfGroup("<group ID>") ? {"<value>"} : {}
+isMemberOfGroupName("<group name>") ? {"<first value>", "<second value>"} : {}
 ```
 
 These are the single-group functions in the [Okta Expression Language group
 functions](https://developer.okta.com/docs/reference/okta-expression-language/#group-functions).
+
+Okta shows the array literal `{"This", "is", " a ", "test"}` and calls
+`{}` an “empty list.” The AWS guide confirms that SAML can carry multiple
+roles. Sources checked 2026-12-04. [Okta array syntax](https://developer.okta.com/docs/reference/okta-expression-language/#array-functions),
+[Okta empty lists](https://developer.okta.com/docs/reference/okta-expression-language/#constants-and-operators),
+and [Okta AWS integration guide](https://help.okta.com/en-us/Content/Topics/DeploymentGuides/AWS/aws-about-integration.htm).
+
+The range uses the list form so a nonmember's test returns no values. The
+range source records that this Okta app writes an empty `AttributeValue`
+when a test returns `null`. [Range commit be8a7dd5](https://github.com/SpecterOps/GlobalTechRange/commit/be8a7dd5)
+and [sign-in evidence in #1056](https://github.com/SpecterOps/GlobalTechRange/issues/1056).
 
 An expression that is only one double-quoted literal, such as `"<value>"`,
 gives every eligible user that value. The value is the exact text between the

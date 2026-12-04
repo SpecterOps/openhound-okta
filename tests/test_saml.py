@@ -2883,6 +2883,18 @@ def _role_claim(user: ApplicationUser):
     return edge.properties
 
 
+def test_group_expression_parser_retains_form_and_clause_values() -> None:
+    scalar = parse_group_tests('isMemberOfGroupName("Admins") ? "x" : null')
+    listed = parse_group_tests('isMemberOfGroupName("Admins") ? {"x", "y"} : {}')
+
+    assert scalar is not None and (scalar.form, scalar.tests[0].values) == (
+        "string",
+        ("x",),
+    )
+    assert listed is not None and listed.form == "list"
+    assert len(listed.tests) == 1 and listed.tests[0].values == ("x", "y")
+
+
 ADMINS = ("00g_admin", "Admins", 1)
 OPS = ("00g_ops", "Ops", 1)
 BOTH = [("00u_saml_user", "00g_admin"), ("00u_saml_user", "00g_ops")]
@@ -2902,6 +2914,16 @@ BOTH = [("00u_saml_user", "00g_admin"), ("00u_saml_user", "00g_ops")]
         pytest.param([f'isMemberOfGroupName("ΟΔΟΣ") ? "{ADMIN_PAIR}" : null'], [("00g_gr", "ΟΔΟΣ", 1)], [("00u_saml_user", "00g_gr")], [ADMIN_PAIR], False, id="non-ASCII group name"),
         pytest.param(ROLE_TESTS, [ADMINS, OPS, OPS], BOTH, [], True, id="repeated group id"),
         pytest.param([f'"{ADMIN_PAIR}"'], [ADMINS], [("00u_other", "00g_admin")], [ADMIN_PAIR], False, id="fixed value for every eligible user"),
+        pytest.param(
+            [f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}", "{OPS_PAIR}"}} : {{}}'],
+            [ADMINS], BOTH, [ADMIN_PAIR, OPS_PAIR], False, id="group value list",
+        ),
+        pytest.param(
+            [f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}", "{OPS_PAIR}"}} : {{}}'],
+            [ADMINS, ("00g_admin2", "Admins", 0)],
+            [("00u_saml_user", "00g_admin")], [], True,
+            id="group value list membership unknown",
+        ),
     ],
 )  # fmt: skip
 def test_role_expression_values_follow_group_membership(
@@ -2930,6 +2952,8 @@ def test_native_namespace_is_kept_as_the_attribute_name_format() -> None:
         'isMemberOfGroupName("A") && isMemberOfGroupName("B") ? "x" : null',
         'isMemberOfGroupName("A") ? "x" : "y"',
         'isMemberOfGroupName("A") ? "x" : null, user.department',
+        'isMemberOfGroupName("A") ? {"x"} : null',
+        'isMemberOfGroupName("A") ? "x" : null,isMemberOfGroup("00g_b") ? {"y"} : {}',
         '"x" + user.login',
         'String.toUpperCase("x")',
     ],
