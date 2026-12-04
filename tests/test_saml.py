@@ -2921,6 +2921,7 @@ EMPTY_ROLE_REASON = "okta_null_clause_gives_empty_value"
             [ADMINS, OPS], BOTH, [], True, None, id="first match wins chain",
         ),
         pytest.param(ROLE_TESTS, [ADMINS, ("00g_admin2", "Admins", 0), OPS], BOTH, [], True, None, id="two groups share a name"),
+        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], BOTH, [], True, None, id="true then unknown"),
         pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], NEITHER, [], True, None, id="false then unknown"),
         pytest.param([f'isMemberOfGroupName("ΟΔΟΣ") ? "{ADMIN_PAIR}" : null'], [("00g_gr", "ΟΔΟΣ", 1)], [("00u_saml_user", "00g_gr")], [ADMIN_PAIR], False, None, id="non-ASCII group name"),
         pytest.param(ROLE_TESTS, [ADMINS, OPS, OPS], BOTH, [], True, None, id="repeated group id"),
