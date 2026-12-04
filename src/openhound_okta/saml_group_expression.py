@@ -66,6 +66,14 @@ class ParsedGroupTests:
     tests: tuple[GroupTest, ...]
 
 
+@dataclass(frozen=True)
+class GroupTestResult:
+    """Values from passing tests and whether any test failed."""
+
+    values: list[str]
+    has_failed_test: bool
+
+
 # Answers whether the user is in the group: True or False when the collected
 # data proves it, None when it cannot (ambiguous group, missing membership).
 MembershipCheck = Callable[[GroupSelector, str], bool | None]
@@ -106,18 +114,21 @@ def parse_fixed_value(expression: str | None) -> str | None:
 
 def evaluate_group_tests(
     parsed: ParsedGroupTests, is_member: MembershipCheck | None
-) -> list[str] | None:
-    """Return the union of the passing tests' values, or None when unproven.
+) -> GroupTestResult | None:
+    """Return passing values and failures, or None when membership is unproven.
 
     One test without proof makes the whole result unknown: a known-empty list
     must never hide a role the user could have.
     """
 
     values: list[str] = []
+    has_failed_test = False
     for test in parsed.tests:
         member = is_member(test.selector, test.group) if is_member else None
         if member is None:
             return None
         if member:
             values.extend(value for value in test.values if value not in values)
-    return values
+        else:
+            has_failed_test = True
+    return GroupTestResult(values, has_failed_test)

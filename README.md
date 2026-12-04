@@ -89,13 +89,23 @@ gives every eligible user that value. The value is the exact text between the
 quotes. The text must not be empty and must not contain a quote or backslash.
 This form has no group test, so `incomplete` is `false` for each eligible user.
 
-The result for each user in the group form has three states:
+The result for each user depends on the group tests:
 
 | State | `match_values` | `incomplete` |
 | --- | --- | --- |
-| The user is in one or more tested groups | The values of those tests | `false` |
-| The user is in no tested group | Empty | `false` |
+| Every test passes | The values of all tests | `false` |
+| One or more tests fail in the string form for the AWS `Role` attribute in a custom app | The values of the tests that pass, if any | `true` |
+| One or more tests fail in the list form or for another attribute | The values of the tests that pass, if any | `false` |
 | The result is unknown | Empty | `true` |
+
+For the exact attribute name `https://aws.amazon.com/SAML/Attributes/Role`,
+a failed string test gives the reason `okta_null_clause_gives_empty_value`.
+The AWS Console and AWS STS refused a response that had both an empty
+`Role` value and a valid pair. The collector keeps the passing values as
+raw evidence and leaves `canonical_match_values` empty. The correlator
+has no proven `Role` value from which it can give an AWS role path.
+A different service provider can also refuse an empty value. The collector
+has evidence for AWS `Role` only. [Sign-in results in #1572](https://github.com/SpecterOps/GlobalTechRange/issues/1572#issuecomment-7414148677).
 
 The result is unknown, and no value is written, for every other form: a chain
 where the first match wins, `isMemberOfAnyGroup` with several IDs, the name
