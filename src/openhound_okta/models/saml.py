@@ -842,16 +842,34 @@ def saml_application_assertion_evidence(
             continue
         group_tests = parse_group_tests(expression) if family == "exceptional" else None
         if group_tests is not None:
-            group_values = evaluate_group_tests(group_tests, group_membership)
+            group_result = evaluate_group_tests(group_tests, group_membership)
+            group_values = group_result.values if group_result is not None else []
+            # AWS rejects the response when a false string clause sends an
+            # empty AttributeValue. Keep the other pairs as raw evidence only:
+            # canonical values can prove a match even on an incomplete claim.
+            has_empty_aws_role_value = (
+                group_result is not None
+                and group_result.has_failed_test
+                and group_tests.form == "string"
+                and _mapping_get(mapping, "claim_name") == ROLE_ATTRIBUTE
+                and application_user.app_name != AppName.AWS_ACCOUNT_FEDERATION
+            )
             evidence["claim_values"].append(
                 {
                     "mapping_id": mapping_id,
-                    "match_values": group_values or [],
-                    "canonical_match_values": group_values or [],
-                    "unsafe_match_values": [],
-                    # A user in no tested group is a known empty value, not a
-                    # gap. Only unproven membership is incomplete.
-                    "incomplete": group_values is None,
+                    "match_values": group_values,
+                    "canonical_match_values": (
+                        [] if has_empty_aws_role_value else group_values
+                    ),
+                    "unsafe_match_values": (
+                        group_values if has_empty_aws_role_value else []
+                    ),
+                    "incomplete": group_result is None or has_empty_aws_role_value,
+                    "incomplete_reason": (
+                        "okta_null_clause_gives_empty_value"
+                        if has_empty_aws_role_value
+                        else None
+                    ),
                     "source_property": None,
                 }
             )

@@ -2898,43 +2898,57 @@ def test_group_expression_parser_retains_form_and_clause_values() -> None:
 ADMINS = ("00g_admin", "Admins", 1)
 OPS = ("00g_ops", "Ops", 1)
 BOTH = [("00u_saml_user", "00g_admin"), ("00u_saml_user", "00g_ops")]
+NEITHER = [("00u_other", "00g_admin"), ("00u_other", "00g_ops")]
+ADMIN_ONLY = [BOTH[0], NEITHER[1]]
+ROLE_LIST_TESTS = [
+    f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}"}} : {{}}',
+    f'isMemberOfGroup("00g_ops") ? {{"{OPS_PAIR}"}} : {{}}',
+]
+EMPTY_ROLE_REASON = "okta_null_clause_gives_empty_value"
 
 
 @pytest.mark.parametrize(
-    ("values", "groups", "memberships", "expected", "incomplete"),
+    ("values", "groups", "memberships", "expected", "incomplete", "reason"),
     [
-        pytest.param(ROLE_TESTS, [ADMINS, OPS], BOTH, [ADMIN_PAIR, OPS_PAIR], False, id="two groups"),
-        pytest.param(ROLE_TESTS, [ADMINS, OPS], [("00u_other", "00g_admin"), ("00u_other", "00g_ops")], [], False, id="no role group"),
+        pytest.param(ROLE_TESTS, [ADMINS, OPS], BOTH, [ADMIN_PAIR, OPS_PAIR], False, None, id="two groups"),
+        pytest.param(ROLE_TESTS, [ADMINS, OPS], ADMIN_ONLY, [ADMIN_PAIR], True, EMPTY_ROLE_REASON, id="one role group"),
+        pytest.param(ROLE_TESTS, [ADMINS, OPS], NEITHER, [], True, EMPTY_ROLE_REASON, id="no role group"),
+        pytest.param(ROLE_LIST_TESTS, [ADMINS, OPS], BOTH, [ADMIN_PAIR, OPS_PAIR], False, None, id="list two groups"),
+        pytest.param(ROLE_LIST_TESTS, [ADMINS, OPS], ADMIN_ONLY, [ADMIN_PAIR], False, None, id="list one group"),
+        pytest.param(ROLE_LIST_TESTS, [ADMINS, OPS], NEITHER, [], False, None, id="list no groups"),
         pytest.param(
             [f'isMemberOfGroupName("Admins") ? "{ADMIN_PAIR}" : isMemberOfGroup("00g_ops") ? "{OPS_PAIR}" : null'],
-            [ADMINS, OPS], BOTH, [], True, id="first match wins chain",
+            [ADMINS, OPS], BOTH, [], True, None, id="first match wins chain",
         ),
-        pytest.param(ROLE_TESTS, [ADMINS, ("00g_admin2", "Admins", 0), OPS], BOTH, [], True, id="two groups share a name"),
-        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], BOTH, [], True, id="membership not proven complete"),
-        pytest.param([f'isMemberOfGroupName("ΟΔΟΣ") ? "{ADMIN_PAIR}" : null'], [("00g_gr", "ΟΔΟΣ", 1)], [("00u_saml_user", "00g_gr")], [ADMIN_PAIR], False, id="non-ASCII group name"),
-        pytest.param(ROLE_TESTS, [ADMINS, OPS, OPS], BOTH, [], True, id="repeated group id"),
-        pytest.param([f'"{ADMIN_PAIR}"'], [ADMINS], [("00u_other", "00g_admin")], [ADMIN_PAIR], False, id="fixed value for every eligible user"),
+        pytest.param(ROLE_TESTS, [ADMINS, ("00g_admin2", "Admins", 0), OPS], BOTH, [], True, None, id="two groups share a name"),
+        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], NEITHER, [], True, None, id="false then unknown"),
+        pytest.param([f'isMemberOfGroupName("ΟΔΟΣ") ? "{ADMIN_PAIR}" : null'], [("00g_gr", "ΟΔΟΣ", 1)], [("00u_saml_user", "00g_gr")], [ADMIN_PAIR], False, None, id="non-ASCII group name"),
+        pytest.param(ROLE_TESTS, [ADMINS, OPS, OPS], BOTH, [], True, None, id="repeated group id"),
+        pytest.param([f'"{ADMIN_PAIR}"'], [ADMINS], [("00u_other", "00g_admin")], [ADMIN_PAIR], False, None, id="fixed value for every eligible user"),
         pytest.param(
             [f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}", "{OPS_PAIR}"}} : {{}}'],
-            [ADMINS], BOTH, [ADMIN_PAIR, OPS_PAIR], False, id="group value list",
+            [ADMINS], BOTH, [ADMIN_PAIR, OPS_PAIR], False, None, id="group value list",
         ),
         pytest.param(
             [f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}", "{OPS_PAIR}"}} : {{}}'],
             [ADMINS, ("00g_admin2", "Admins", 0)],
-            [("00u_saml_user", "00g_admin")], [], True,
+            [("00u_saml_user", "00g_admin")], [], True, None,
             id="group value list membership unknown",
         ),
     ],
 )  # fmt: skip
 def test_role_expression_values_follow_group_membership(
-    values, groups, memberships, expected, incomplete
+    values, groups, memberships, expected, incomplete, reason
 ) -> None:
     user = _role_application_user(values, groups, memberships)
 
     claim = _role_claim(user)
 
-    assert (claim.match_values, claim.canonical_match_values) == (expected, expected)
+    assert claim.match_values == expected
+    assert claim.canonical_match_values == ([] if reason else expected)
+    assert claim.unsafe_match_values == (expected if reason else [])
     assert claim.incomplete is incomplete
+    assert claim.incomplete_reason == reason
 
 
 def test_native_namespace_is_kept_as_the_attribute_name_format() -> None:
