@@ -1,0 +1,777 @@
+{
+  "preview1.baseline.example.test": {
+    "organization": [
+      {
+        "id": "00o-preview1",
+        "subdomain": "preview1",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "company_name": "Baseline preview1"
+      }
+    ],
+    "users": [
+      {
+        "id": "00u-all",
+        "created": "2026-01-01T00:00:00Z",
+        "status": "ACTIVE",
+        "profile": {
+          "login": "all@preview1.baseline.example.test",
+          "email": "all@preview1.baseline.example.test",
+          "department": "Engineering"
+        }
+      },
+      {
+        "id": "00u-partial",
+        "created": "2026-01-01T00:00:00Z",
+        "status": "ACTIVE",
+        "profile": {
+          "login": "partial@preview1.baseline.example.test",
+          "email": "partial@preview1.baseline.example.test",
+          "department": "Engineering"
+        }
+      },
+      {
+        "id": "00u-blocked",
+        "created": "2026-01-01T00:00:00Z",
+        "status": "SUSPENDED",
+        "profile": {
+          "login": "blocked@preview1.baseline.example.test",
+          "email": "blocked@preview1.baseline.example.test",
+          "department": "Engineering"
+        }
+      },
+      {
+        "id": "00u-no-effective-assignment",
+        "created": "2026-01-01T00:00:00Z",
+        "status": "ACTIVE",
+        "profile": {
+          "login": "no-effective-assignment@preview1.baseline.example.test",
+          "email": "no-effective-assignment@preview1.baseline.example.test",
+          "department": "Engineering"
+        }
+      }
+    ],
+    "groups": [
+      {
+        "id": "00g-admins",
+        "created": "2026-01-01T00:00:00Z",
+        "type": "OKTA_GROUP",
+        "profile": {
+          "name": "Admins"
+        },
+        "_embedded": {
+          "stats": {
+            "usersCount": 4,
+            "appsCount": 2,
+            "hasAdminPrivilege": false
+          }
+        }
+      },
+      {
+        "id": "00g-ops",
+        "created": "2026-01-01T00:00:00Z",
+        "type": "OKTA_GROUP",
+        "profile": {
+          "name": "Operations"
+        },
+        "_embedded": {
+          "stats": {
+            "usersCount": 1,
+            "appsCount": 1,
+            "hasAdminPrivilege": false
+          }
+        }
+      },
+      {
+        "id": "00g-aws",
+        "created": "2026-01-01T00:00:00Z",
+        "type": "OKTA_GROUP",
+        "profile": {
+          "name": "aws#example#Mapped#000000000000"
+        },
+        "_embedded": {
+          "stats": {
+            "usersCount": 1,
+            "appsCount": 1,
+            "hasAdminPrivilege": false
+          }
+        }
+      }
+    ],
+    "group_memberships": [
+      {
+        "id": "00u-all",
+        "login": "all@preview1.baseline.example.test",
+        "group_id": "00g-admins",
+        "group_has_admin_privilege": false
+      },
+      {
+        "id": "00u-partial",
+        "login": "partial@preview1.baseline.example.test",
+        "group_id": "00g-admins",
+        "group_has_admin_privilege": false
+      },
+      {
+        "id": "00u-blocked",
+        "login": "blocked@preview1.baseline.example.test",
+        "group_id": "00g-admins",
+        "group_has_admin_privilege": false
+      },
+      {
+        "id": "00u-no-effective-assignment",
+        "login": "no-effective-assignment@preview1.baseline.example.test",
+        "group_id": "00g-admins",
+        "group_has_admin_privilege": false
+      },
+      {
+        "id": "00u-all",
+        "login": "all@preview1.baseline.example.test",
+        "group_id": "00g-ops",
+        "group_has_admin_privilege": false
+      },
+      {
+        "id": "00u-all",
+        "login": "all@preview1.baseline.example.test",
+        "group_id": "00g-aws",
+        "group_has_admin_privilege": false
+      }
+    ],
+    "applications": [
+      {
+        "id": "0oa-role-string",
+        "orn": "orn:okta:application:0oa-role-string",
+        "name": "template_saml_2_0",
+        "label": "AWS Role string",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {},
+          "signOn": {
+            "idpIssuer": "urn:example:okta:role-string",
+            "ssoAcsUrl": "https://aws.example.test/saml",
+            "audience": "urn:example:aws:role-string",
+            "subjectNameIdTemplate": "user.login",
+            "subjectNameIdFormat": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+            "attributeStatements": [
+              {
+                "name": "https://aws.amazon.com/SAML/Attributes/Role",
+                "namespace": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+                "type": "EXPRESSION",
+                "values": [
+                  "isMemberOfGroupName(\"Admins\") ? \"arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example\" : null",
+                  "isMemberOfGroup(\"00g-ops\") ? \"arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example\" : null"
+                ]
+              },
+              {
+                "name": "https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+                "namespace": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+                "type": "EXPRESSION",
+                "values": [
+                  "user.login"
+                ]
+              },
+              {
+                "name": "urn:example:department",
+                "namespace": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+                "type": "EXPRESSION",
+                "values": [
+                  "user.department"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "0oa-role-list",
+        "orn": "orn:okta:application:0oa-role-list",
+        "name": "template_saml_2_0",
+        "label": "AWS Role list",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {},
+          "signOn": {
+            "idpIssuer": "urn:example:okta:role-list",
+            "ssoAcsUrl": "https://aws.example.test/saml",
+            "audience": "urn:example:aws:role-list",
+            "subjectNameIdTemplate": "user.login",
+            "subjectNameIdFormat": "urn:oasis:names:tc:SAML:2.0:nameid-format:transient",
+            "attributeStatements": [
+              {
+                "name": "https://aws.amazon.com/SAML/Attributes/Role",
+                "namespace": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+                "type": "EXPRESSION",
+                "values": [
+                  "isMemberOfGroupName(\"Admins\") ? {\"arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example\",\"arn:aws:iam::000000000000:role/Audit,arn:aws:iam::000000000000:saml-provider/Example\"} : {}",
+                  "isMemberOfGroup(\"00g-ops\") ? {\"arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example\"} : {}"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "0oa-role-fixed",
+        "orn": "orn:okta:application:0oa-role-fixed",
+        "name": "template_saml_2_0",
+        "label": "AWS Role fixed",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {},
+          "signOn": {
+            "idpIssuer": "urn:example:okta:role-fixed",
+            "ssoAcsUrl": "https://aws.example.test/saml",
+            "audience": "urn:example:aws:role-fixed",
+            "subjectNameIdTemplate": "user.email",
+            "attributeStatements": [
+              {
+                "name": "https://aws.amazon.com/SAML/Attributes/Role",
+                "namespace": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+                "type": "EXPRESSION",
+                "values": [
+                  "\"arn:aws:iam::000000000000:role/Viewer,arn:aws:iam::000000000000:saml-provider/Example\""
+                ]
+              },
+              {
+                "name": "email",
+                "namespace": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+                "type": "EXPRESSION",
+                "values": [
+                  "user.email"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "0oa-aws-catalog",
+        "orn": "orn:okta:application:0oa-aws-catalog",
+        "name": "amazon_aws",
+        "label": "AWS Account Federation",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "identityProviderArn": "arn:aws:iam::000000000000:saml-provider/Example",
+            "useGroupMapping": true,
+            "joinAllRoles": false,
+            "appFilter": "okta",
+            "groupFilter": "^aws\\#\\S+\\#(?{{role}}[\\w\\-]+)\\#(?{{accountid}}\\d+)$",
+            "roleValuePattern": "arn:aws:iam::${accountid}:saml-provider/Example,arn:aws:iam::${accountid}:role/${role}"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:aws-catalog",
+            "ssoAcsUrl": "https://aws.example.test/saml",
+            "audience": "urn:example:aws:catalog"
+          }
+        }
+      },
+      {
+        "id": "0oa-asana",
+        "orn": "orn:okta:application:0oa-asana",
+        "name": "asana",
+        "label": "Asana",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {},
+          "signOn": {
+            "idpIssuer": "urn:example:okta:asana"
+          }
+        }
+      },
+      {
+        "id": "0oa-github-org",
+        "orn": "orn:okta:application:0oa-github-org",
+        "name": "githubcloud",
+        "label": "GitHub organization",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "githubOrg": "example-fixture"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:github-org"
+          }
+        }
+      },
+      {
+        "id": "0oa-jamf",
+        "orn": "orn:okta:application:0oa-jamf",
+        "name": "jamfsoftwareserver",
+        "label": "Jamf Pro",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "domain": "jamf.example.test"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:jamf"
+          }
+        }
+      },
+      {
+        "id": "0oa-globalprotect",
+        "orn": "orn:okta:application:0oa-globalprotect",
+        "name": "panw_globalprotect",
+        "label": "GlobalProtect",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "baseURL": "https://vpn.example.test"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:globalprotect"
+          }
+        }
+      },
+      {
+        "id": "0oa-slack",
+        "orn": "orn:okta:application:0oa-slack",
+        "name": "slack",
+        "label": "Slack",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "domain": "example-fixture"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:slack"
+          }
+        }
+      },
+      {
+        "id": "0oa-zoom",
+        "orn": "orn:okta:application:0oa-zoom",
+        "name": "zoomus",
+        "label": "Zoom",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "subDomain": "example-fixture"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:zoom"
+          }
+        }
+      },
+      {
+        "id": "0oa-miro-default",
+        "orn": "orn:okta:application:0oa-miro-default",
+        "name": "realtime_board",
+        "label": "Miro default",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "customAcsUrl": null,
+            "customEntityId": null
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:miro-default"
+          }
+        }
+      },
+      {
+        "id": "0oa-miro-custom",
+        "orn": "orn:okta:application:0oa-miro-custom",
+        "name": "realtime_board",
+        "label": "Miro custom",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "customAcsUrl": "https://fixture-example.miro.com/sso/saml",
+            "customEntityId": "https://fixture-example.miro.com/"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:miro-custom"
+          }
+        }
+      },
+      {
+        "id": "0oa-org2org-saml",
+        "orn": "orn:okta:application:0oa-org2org-saml",
+        "name": "okta_org2org",
+        "label": "Org2Org SAML",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "baseUrl": "https://preview2.baseline.example.test",
+            "acsUrl": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+            "audRestriction": "urn:example:okta:inbound-sp"
+          },
+          "signOn": {
+            "idpIssuer": "${org.externalKey}",
+            "subjectNameIdTemplate": "user.login",
+            "subjectNameIdFormat": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+          }
+        },
+        "saml_metadata_entity_id": "urn:example:okta:org2org"
+      },
+      {
+        "id": "0oa-org2org-oidc",
+        "orn": "orn:okta:application:0oa-org2org-oidc",
+        "name": "okta_org2org",
+        "label": "Org2Org OIDC",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "OPENID_CONNECT",
+        "settings": {
+          "app": {
+            "baseUrl": "https://preview2.baseline.example.test"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:org2org-oidc"
+          }
+        }
+      }
+    ],
+    "group_assigned_apps": [
+      {
+        "id": "0oa-role-string",
+        "name": "template_saml_2_0",
+        "label": "AWS Role string",
+        "status": "ACTIVE",
+        "group_id": "00g-admins",
+        "app_sign_on_mode": "SAML_2_0",
+        "assignment_priority": 0,
+        "assignment_profile": {}
+      },
+      {
+        "id": "0oa-role-string",
+        "name": "template_saml_2_0",
+        "label": "AWS Role string",
+        "status": "ACTIVE",
+        "group_id": "00g-ops",
+        "app_sign_on_mode": "SAML_2_0",
+        "assignment_priority": 1,
+        "assignment_profile": {}
+      },
+      {
+        "id": "0oa-role-list",
+        "name": "template_saml_2_0",
+        "label": "AWS Role list",
+        "status": "ACTIVE",
+        "group_id": "00g-admins",
+        "app_sign_on_mode": "SAML_2_0",
+        "assignment_priority": 0,
+        "assignment_profile": {}
+      },
+      {
+        "id": "0oa-aws-catalog",
+        "name": "amazon_aws",
+        "label": "AWS Account Federation",
+        "status": "ACTIVE",
+        "group_id": "00g-aws",
+        "app_sign_on_mode": "SAML_2_0",
+        "assignment_priority": 0,
+        "assignment_profile": {}
+      }
+    ],
+    "application_users": [
+      {
+        "id": "00u-all",
+        "profile": {
+          "login": "all@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-role-string",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {},
+        "scope": "GROUP",
+        "app_subject_name_id_template": "user.login",
+        "app_subject_name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+      },
+      {
+        "id": "00u-partial",
+        "profile": {
+          "login": "partial@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-role-string",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {},
+        "scope": "GROUP",
+        "app_subject_name_id_template": "user.login",
+        "app_subject_name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+      },
+      {
+        "id": "00u-blocked",
+        "profile": {
+          "login": "blocked@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-role-string",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {},
+        "scope": "GROUP",
+        "app_subject_name_id_template": "user.login",
+        "app_subject_name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+      },
+      {
+        "id": "00u-partial",
+        "profile": {
+          "login": "partial@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-role-list",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {},
+        "scope": "GROUP",
+        "app_subject_name_id_template": "user.login",
+        "app_subject_name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
+      },
+      {
+        "id": "00u-partial",
+        "profile": {
+          "login": "partial@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-role-fixed",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {},
+        "scope": "USER",
+        "app_subject_name_id_template": "user.email"
+      },
+      {
+        "id": "00u-all",
+        "profile": {
+          "login": "all@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-aws-catalog",
+        "app_name": "amazon_aws",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {
+          "identityProviderArn": "arn:aws:iam::000000000000:saml-provider/Example",
+          "useGroupMapping": true,
+          "joinAllRoles": false,
+          "appFilter": "okta",
+          "groupFilter": "^aws\\#\\S+\\#(?{{role}}[\\w\\-]+)\\#(?{{accountid}}\\d+)$",
+          "roleValuePattern": "arn:aws:iam::${accountid}:saml-provider/Example,arn:aws:iam::${accountid}:role/${role}"
+        },
+        "scope": "GROUP"
+      },
+      {
+        "id": "00u-all",
+        "profile": {
+          "login": "all@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-org2org-saml",
+        "app_name": "okta_org2org",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "SAML_2_0",
+        "app_settings": {
+          "baseUrl": "https://preview2.baseline.example.test",
+          "acsUrl": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+          "audRestriction": "urn:example:okta:inbound-sp"
+        },
+        "scope": "USER",
+        "app_subject_name_id_template": "user.login",
+        "app_subject_name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+        "external_id": "00u-target"
+      },
+      {
+        "id": "00u-all",
+        "profile": {
+          "login": "all@preview1.baseline.example.test"
+        },
+        "status": "ACTIVE",
+        "app_id": "0oa-org2org-oidc",
+        "app_name": "okta_org2org",
+        "app_status": "ACTIVE",
+        "app_sign_on_mode": "OPENID_CONNECT",
+        "app_settings": {
+          "baseUrl": "https://preview2.baseline.example.test"
+        },
+        "scope": "USER",
+        "external_id": "00u-target"
+      }
+    ]
+  },
+  "preview2.baseline.example.test": {
+    "organization": [
+      {
+        "id": "00o-preview2",
+        "subdomain": "preview2",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "company_name": "Baseline preview2"
+      }
+    ],
+    "users": [
+      {
+        "id": "00u-target",
+        "created": "2026-01-01T00:00:00Z",
+        "status": "ACTIVE",
+        "profile": {
+          "login": "target@preview2.baseline.example.test",
+          "email": "target@preview2.baseline.example.test",
+          "department": "Engineering"
+        }
+      },
+      {
+        "id": "00u-unlinked",
+        "created": "2026-01-01T00:00:00Z",
+        "status": "ACTIVE",
+        "profile": {
+          "login": "unlinked@preview2.baseline.example.test",
+          "email": "unlinked@preview2.baseline.example.test",
+          "department": "Engineering"
+        }
+      }
+    ],
+    "groups": [
+      {
+        "id": "00g-target",
+        "created": "2026-01-01T00:00:00Z",
+        "type": "OKTA_GROUP",
+        "profile": {
+          "name": "Target"
+        },
+        "_embedded": {
+          "stats": {
+            "usersCount": 1,
+            "appsCount": 0,
+            "hasAdminPrivilege": false
+          }
+        }
+      }
+    ],
+    "group_memberships": [
+      {
+        "id": "00u-target",
+        "login": "target@preview2.baseline.example.test",
+        "group_id": "00g-target",
+        "group_has_admin_privilege": false
+      }
+    ],
+    "applications": [
+      {
+        "id": "0oa-github-emu",
+        "orn": "orn:okta:application:0oa-github-emu",
+        "name": "githubenterprisemanageduser",
+        "label": "GitHub Enterprise Managed Users",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "enterpriseName": "example-fixture"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:github-emu"
+          }
+        }
+      }
+    ],
+    "identity_providers": [
+      {
+        "id": "0oa-inbound",
+        "type": "SAML2",
+        "name": "Inbound Org2Org",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "last_updated": "2026-01-01T00:00:00Z",
+        "protocol": {
+          "type": "SAML2",
+          "endpoints": {
+            "sso": {
+              "url": "https://preview1.baseline.example.test/app/okta_org2org/sso/saml",
+              "binding": "HTTP-POST"
+            },
+            "acs": {
+              "type": "INSTANCE",
+              "binding": "HTTP-POST"
+            }
+          },
+          "credentials": {
+            "trust": {
+              "issuer": "urn:example:okta:org2org",
+              "audience": "urn:example:okta:inbound-sp"
+            }
+          }
+        },
+        "policy": {
+          "accountLink": {
+            "action": "AUTO",
+            "filter": null
+          },
+          "subject": {
+            "matchType": "USERNAME",
+            "userNameTemplate": {
+              "template": "idpuser.email"
+            },
+            "filter": "",
+            "matchAttribute": null
+          },
+          "transformedUsernameMatchingEnabled": false
+        },
+        "saml_metadata_entity_id": "urn:example:okta:inbound-sp",
+        "saml_metadata_acs_endpoints": [
+          {
+            "url": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+            "index": 0,
+            "binding": "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST",
+            "is_default": true
+          }
+        ]
+      }
+    ],
+    "identity_provider_users": [
+      {
+        "id": "00u-target",
+        "external_id": "00u-all",
+        "created": "2026-01-01T00:00:00Z",
+        "last_updated": "2026-01-01T00:00:00Z",
+        "profile": {
+          "email": "target@preview2.baseline.example.test",
+          "subjectNameId": "all@preview1.baseline.example.test"
+        },
+        "idp_id": "0oa-inbound",
+        "idp_type": "SAML2",
+        "idp_protocol_type": "SAML2",
+        "idp_name": "Inbound Org2Org",
+        "idp_status": "ACTIVE",
+        "idp_url": "https://preview1.baseline.example.test/app/okta_org2org/sso/saml",
+        "idp_subject_user_name_template": "idpuser.email",
+        "idp_subject_match_type": "USERNAME"
+      }
+    ]
+  }
+}
