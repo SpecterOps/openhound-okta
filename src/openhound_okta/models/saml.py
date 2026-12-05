@@ -1,20 +1,44 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field as dc_field, replace
 from functools import cache, partial
+from itertools import batched
 import hashlib
 import json
+import logging
 import re
-from typing import Any
+from typing import Any, Protocol, cast
 from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
 from openhound.core.asset import BaseAsset, EdgeDef, NodeDef
-from openhound.core.models.entries_dataclass import Edge, EdgeProperties
-from pydantic import ConfigDict, Field, model_validator
+from openhound.core.models.entries_dataclass import Edge, EdgePath, EdgeProperties
+from openhound_saml_producer import NODE_DEFS, Producer
+from openhound_saml_producer.contract import ConditionTemplate, NodeKind
+from openhound_saml_producer.errors import BuildWarning, FactError
+from openhound_saml_producer.facts import (
+    AccountFact,
+    AccountFieldFact,
+    AccountResolutionCondition,
+    AccountResolutionRuleFact,
+    IssuerFact,
+    RouteFact,
+    ServiceProviderFact,
+)
+from openhound_saml_producer.account_resolution import render_rule
+from openhound_saml_producer.identity import shared_acs_id
+from openhound_saml_producer.shared import acs_node, issuer_node
+from openhound_saml_producer.sp import (
+    account_resolution_field_node,
+    account_resolution_rule_node,
+    service_provider_edges,
+    service_provider_node,
+)
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from openhound_okta.graph import OktaOwnedEdgePath, OktaNode, OktaNodeProperties
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
+from openhound_okta.lookup import OktaLookup
 from openhound_okta.main import app
 from openhound_okta.oin_routes import SamlRouteEvidence, resolve_oin_routes
 from openhound_okta.app_names import AppName
@@ -43,6 +67,14 @@ from openhound_okta.saml_group_expression import (
 from openhound_okta.utils.entra_tenant import EntraTenantIdResolver
 
 
+logger = logging.getLogger(__name__)
+INBOUND_PRODUCER = Producer(
+    name="okta",
+    extension="openhound-okta",
+    prefix="okta_",
+    technology="okta",
+    source_kind="SAML",
+)
 SAML_CONTRACT_VERSION = "opengraph-saml-v0.3.0"
 ACCOUNT_RESOLUTION_PROFILE = "saml_account_resolution_v1"
 EMAIL_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
@@ -99,26 +131,15 @@ def saml_service_provider_id(idp_id: str) -> str:
 
 
 def saml_trusted_issuer_id(entity_id: str, tenant_domain: str) -> str:
-    """Return the shared graph ID for an inbound SAML issuer entity ID.
-
-    Okta permits multiple inbound IdPs in one environment to trust the same
-    issuer.  The issuer is therefore identified by its byte-exact entity ID
-    within the collecting Okta tenant, rather than by any one IdP that happens
-    to reference it.  A digest keeps the graph ID safe and stable while
-    preserving case-sensitive entity-ID identity before ``OktaNode`` applies
-    its graph-wide ID normalization.
-    """
-
+    """Return the collection-local key used to join an IdP to its issuer row."""
     if not isinstance(tenant_domain, str) or not tenant_domain.strip():
         raise ValueError("tenant_domain is required for trusted issuer identity")
-
     identity = json.dumps(
         [tenant_domain.strip().casefold(), entity_id],
         ensure_ascii=True,
         separators=(",", ":"),
     )
-    digest = hashlib.sha256(identity.encode("ascii")).hexdigest()
-    return f"okta:saml:trusted-issuer:{digest}"
+    return f"okta:saml:trusted-issuer:{hashlib.sha256(identity.encode('ascii')).hexdigest()}"
 
 
 def saml_sp_acs_id(idp_id: str, index: int = 0) -> str:
@@ -1738,20 +1759,6 @@ class SamlIssuerProperties(OktaNodeProperties):
 
 
 @dataclass
-class SamlTrustedIssuerProperties(OktaNodeProperties):
-    """Properties for a shared issuer trusted by one or more Okta IdPs.
-
-    Per-IdP provenance is represented by the owning ``SAML_ServiceProvider``
-    nodes and their ``SAML_TrustsIssuer`` edges.  This node intentionally has
-    no scalar IdP owner fields because a single issuer can be trusted by more
-    than one IdP in the same Okta environment.
-    """
-
-    entity_id: str
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
 class SamlAssertionConsumerServiceProperties(OktaNodeProperties):
     """Properties for a normalized Okta-targeted SAML ACS route.
 
@@ -1793,53 +1800,6 @@ class SamlAssertionConsumerServiceProperties(OktaNodeProperties):
     acs_source_field: str | None = None
     sp_entity_source_field: str | None = None
     route_conflicts: list[str] = dc_field(default_factory=list)
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlServiceProviderProperties(OktaNodeProperties):
-    """Properties for a normalized Okta SAML service provider.
-
-    Attributes:
-        idp_id: The Okta identity provider ID that implements the SP role.
-        idp_name: The Okta identity provider display name.
-        idp_type: The Okta identity provider type.
-        idp_status: The Okta identity provider lifecycle status.
-        sp_entity_id: The byte-exact Okta SP entity ID or audience.
-        enabled: Whether the identity provider is active.
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    idp_id: str
-    idp_name: str
-    idp_type: str
-    idp_status: str
-    sp_entity_id: str | None = None
-    enabled: bool = False
-    account_resolution_diagnostics: list[str] = dc_field(default_factory=list)
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlAccountResolutionRuleProperties(OktaNodeProperties):
-    """Properties for a source-proven Okta account-resolution rule."""
-
-    idp_id: str
-    idp_name: str
-    expression_language: str
-    expression_profile: str
-    expression: str
-    summary: str
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlAccountResolutionFieldProperties(OktaNodeProperties):
-    """Properties for the Okta login field used by an inbound SAML policy."""
-
-    idp_id: str
-    idp_name: str
-    account_field_name: str
     schema_contract_version: str = SAML_CONTRACT_VERSION
 
 
@@ -2010,25 +1970,6 @@ class SamlPrincipalSetEligibilityEdgeProperties(EdgeProperties):
     source_environmentid: str
     target_environmentid: str
     native_evidence_refs: list[str]
-
-
-@dataclass
-class SamlAccountEdgeProperties(SamlMatchValuesEdgeProperties):
-    """Properties for normalized Okta SAML service-provider account edges.
-
-    Attributes:
-        match_values: Concrete values accepted for SAML account matching.
-        source_property: The Okta IdP user field used to resolve match values.
-        account_state: Account reachability state when known.
-        entra_object_id_match_values: Entra object IDs proven by the inbound provider link.
-        direct_binding: Whether Okta directly resolved this provider-scoped account link.
-        direct_binding_source: Native Okta source that proved the resolved link.
-    """
-
-    account_state: str | None = None
-    entra_object_id_match_values: list[str] = dc_field(default_factory=list)
-    direct_binding: bool = False
-    direct_binding_source: str | None = None
 
 
 @dataclass
@@ -2285,12 +2226,7 @@ class SamlIssuer(BaseAsset):
 
 
 @app.asset(
-    node=NodeDef(
-        icon="stamp",
-        kind=nk.SAML_ISSUER,
-        description="Normalized SAML issuer trusted by an Okta inbound IdP",
-        properties=SamlTrustedIssuerProperties,
-    ),
+    node=NODE_DEFS[NodeKind.ISSUER],
 )
 class SamlTrustedIssuer(BaseAsset):
     """Distinct conversion asset for inbound trusted issuers.
@@ -2307,18 +2243,13 @@ class SamlTrustedIssuer(BaseAsset):
 
     @property
     def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_ISSUER],
-            properties=SamlTrustedIssuerProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.entity_id,
-                displayname=self.entity_id,
-                environmentid=self._lookup.org_id(),
-                entity_id=self.entity_id,
-                schema_contract_version=SAML_CONTRACT_VERSION,
-            ),
+        if not self.entity_id.strip():
+            logger.warning("Withholding a blank inbound SAML issuer")
+            return None
+        return issuer_node(
+            INBOUND_PRODUCER,
+            inbound_environment_id(cast(OktaLookup, self._lookup)),
+            IssuerFact(entity_id=self.entity_id),
         )
 
     @property
@@ -2394,24 +2325,123 @@ class SamlAssertionConsumerService(BaseAsset):
 
 
 @app.asset(
-    node=NodeDef(
-        icon="right-to-bracket",
-        kind=nk.SAML_ASSERTION_CONSUMER_SERVICE,
-        description="Normalized SAML ACS route owned by an Okta inbound IdP",
-        properties=SamlAssertionConsumerServiceProperties,
-    ),
+    node=NODE_DEFS[NodeKind.ASSERTION_CONSUMER_SERVICE],
 )
 class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
     """Distinct conversion asset for inbound service-provider ACS routes."""
 
+    @property
+    def as_node(self):
+        return acs_node(
+            INBOUND_PRODUCER,
+            inbound_environment_id(self._lookup),
+            RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
+        )
+
+
+class InboundOrganizationLookup(Protocol):
+    """Organization identity needed by every inbound SAML fact."""
+
+    def org_id(self) -> str | None: ...
+
+
+def inbound_environment_id(lookup: InboundOrganizationLookup) -> str:
+    """Use the same graph identity as the emitted Okta organization node."""
+    org_id = lookup.org_id()
+    if not isinstance(org_id, str) or not org_id:
+        raise ValueError("Okta organization ID is required for inbound SAML facts")
+    return org_id.upper()
+
+
+def inbound_rule(assertion_field: str | None) -> AccountResolutionRuleFact | None:
+    """Build the one exact-login rule proven by the native Okta policy."""
+    if assertion_field is None:
+        return None
+    return AccountResolutionRuleFact(
+        conditions=(
+            AccountResolutionCondition(
+                template=ConditionTemplate.COMMON_TO_ACCOUNT_FIELD,
+                assertion_field=assertion_field,
+                account_name="login",
+            ),
+        ),
+    )
+
+
+def inbound_assertion_field(expression: str | None) -> str | None:
+    """Map only the exact source-proven rules emitted by this collector."""
+    if expression is None:
+        return None
+    for field in ("email_match_values", "scoped_exact_match_values"):
+        rule = inbound_rule(field)
+        assert rule is not None
+        if render_rule(rule.conditions).expression == expression:
+            return field
+    raise FactError("collected inbound account resolution expression is unsupported")
+
+
+def inbound_provider_fact(
+    environment_id: str,
+    idp_id: str,
+    idp_name: str,
+    enabled: bool,
+    *,
+    entity_id: str | None = None,
+    assertion_field: str | None = None,
+    idp_type: str | None = None,
+    idp_status: str | None = None,
+) -> ServiceProviderFact:
+    """Describe an Okta IdP's SP with the same identity at every edge."""
+    rule = inbound_rule(assertion_field)
+    return ServiceProviderFact(
+        environment_id=environment_id,
+        native_key=idp_id,
+        native_kind=nk.IDP,
+        native_object_id=idp_id,
+        name=idp_name,
+        enabled=enabled,
+        entity_id=entity_id,
+        rules=(rule,) if rule else (),
+        extras={"okta_idp_type": idp_type, "okta_idp_status": idp_status},
+    )
+
+
+def log_inbound_warnings(warnings: list[BuildWarning]) -> None:
+    """Surface producer warnings without writing them to graph properties."""
+    for warning in warnings:
+        logger.warning(
+            "SAML producer %s: %s (%s)",
+            warning.code,
+            warning.detail,
+            warning.node_or_edge,
+        )
+
+
+class SamlInboundRoute(BaseModel):
+    """Collected route fields used by the producer's inbound route builder."""
+
+    id: str
+    acs_url: str
+    sp_entity_id: str
+    binding: str | None = None
+    index: int | None = None
+    is_default: bool | None = None
+    route_source: str | None = None
+
+    def as_fact(self) -> RouteFact:
+        """Keep route evidence on its producer-built relationship."""
+        return RouteFact(
+            acs_url=self.acs_url,
+            sp_entity_id=self.sp_entity_id,
+            binding=self.binding,
+            index=self.index,
+            is_default=self.is_default,
+            route_source=self.route_source,
+        )
+
 
 @app.asset(
-    node=NodeDef(
-        icon="plug",
-        kind=nk.SAML_SERVICE_PROVIDER,
-        description="Normalized SAML service provider implemented by an Okta inbound IdP",
-        properties=SamlServiceProviderProperties,
-    ),
+    node=NODE_DEFS[NodeKind.SERVICE_PROVIDER],
     edges=[
         EdgeDef(
             start=nk.IDP,
@@ -2474,109 +2504,132 @@ class SamlServiceProvider(BaseAsset):
     enabled: bool
 
     @property
-    def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_SERVICE_PROVIDER],
-            properties=SamlServiceProviderProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.idp_name,
-                displayname=self.idp_name,
-                environmentid=self._lookup.org_id(),
-                idp_id=self.idp_id,
-                idp_name=self.idp_name,
-                idp_type=self.idp_type,
-                idp_status=self.idp_status,
-                sp_entity_id=self.sp_entity_id,
-                enabled=self.enabled,
-                account_resolution_diagnostics=self.account_resolution_diagnostics,
-                schema_contract_version=SAML_CONTRACT_VERSION,
-            ),
+    def _fact(self) -> ServiceProviderFact:
+        _, expression, _ = self._evidence
+        return inbound_provider_fact(
+            inbound_environment_id(cast(OktaLookup, self._lookup)),
+            self.idp_id,
+            self.idp_name,
+            self.enabled,
+            entity_id=self.sp_entity_id,
+            assertion_field=inbound_assertion_field(expression),
+            idp_type=self.idp_type,
+            idp_status=self.idp_status,
         )
 
     @property
-    def _account_resolution_edges(self):
-        if not self.account_resolution_rule_id or not self.account_resolution_field_id:
-            return
+    def _evidence(self) -> tuple[str | None, str | None, tuple[SamlInboundRoute, ...]]:
+        issuer, expression, raw_routes = cast(
+            OktaLookup, self._lookup
+        ).inbound_saml_evidence(self.idp_id)
+        if self.issuer_id and issuer is None:
+            raise FactError(f"inbound issuer row is missing for {self.idp_id}")
+        if self.account_resolution_rule_id and expression is None:
+            raise FactError(f"inbound account rule row is missing for {self.idp_id}")
+        routes = tuple(SamlInboundRoute.model_validate_json(row) for row in raw_routes)
+        wanted = set(self.acs_ids)
+        selected = tuple(route for route in routes if route.id in wanted)
+        if {route.id for route in selected} != wanted:
+            raise FactError(f"inbound ACS route row is missing for {self.idp_id}")
+        unique: dict[str, SamlInboundRoute] = {}
+        for route in selected:
+            endpoint_id = shared_acs_id(route.acs_url, route.sp_entity_id)
+            prior = unique.get(endpoint_id)
+            if prior is not None and prior.as_fact() != route.as_fact():
+                raise FactError(
+                    f"inbound ACS routes have conflicting properties for {self.idp_id}"
+                )
+            unique[endpoint_id] = route
+        return issuer, expression, tuple(unique.values())
 
-        yield Edge(
-            kind=ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE,
-            start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            end=OktaOwnedEdgePath(value=self.account_resolution_rule_id, match_by="id"),
-            properties=SamlRelationshipProperties(traversable=False),
-        )
+    @property
+    def as_node(self):
+        for diagnostic in self.account_resolution_diagnostics:
+            logger.warning("Okta inbound SAML policy %s: %s", self.idp_id, diagnostic)
+        return service_provider_node(INBOUND_PRODUCER, self._fact)
+
+    @property
+    def _account_resolution_edges(self):
+        if not self.account_resolution_rule_id:
+            return
 
         try:
             lookup = self._lookup
         except AttributeError:
             return
 
-        directly_linked_account_ids = lookup.directly_linked_saml_account_ids(
-            self.idp_id
-        )
-        for account_id, native_status, login in lookup.iter_user_saml_accounts():
-            match_values = _dedupe([login])
-            if not match_values:
-                continue
-            if account_id not in directly_linked_account_ids:
-                yield Edge(
-                    kind=ek.SAML_HAS_ACCOUNT,
-                    start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                    end=OktaOwnedEdgePath(value=account_id, match_by="id"),
-                    properties=SamlAccountEdgeProperties(
-                        traversable=False,
+        directly_linked_account_ids = {
+            account_id.upper()
+            for account_id in lookup.directly_linked_saml_account_ids(self.idp_id)
+        }
+        fact = self._fact
+        found_values = False
+
+        def accounts() -> Iterator[AccountFact]:
+            for account_id, native_status, login in lookup.iter_user_saml_accounts():
+                match_values = _dedupe([login])
+                if match_values:
+                    yield AccountFact(
+                        account=OktaOwnedEdgePath(value=account_id, match_by="id"),
                         match_values=match_values,
-                        source_property="profile.login",
+                        source_field="profile.login",
                         account_state=normalize_okta_account_state(native_status),
-                        direct_binding=False,
-                    ),
-                )
-            yield Edge(
-                kind=ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE,
-                start=OktaOwnedEdgePath(value=account_id, match_by="id"),
-                end=OktaOwnedEdgePath(
-                    value=self.account_resolution_field_id, match_by="id"
-                ),
-                properties=SamlResolutionValueEdgeProperties(
-                    traversable=False,
-                    match_values=match_values,
-                    canonical_match_values=match_values,
-                ),
+                        fields=(
+                            AccountFieldFact(
+                                name="login",
+                                match_values=match_values,
+                                canonical_match_values=match_values,
+                            ),
+                        ),
+                    )
+
+        # The library returns a list of edges. Bound its peak memory while
+        # keeping the existing single streaming pass over the account rows.
+        for batch in batched(accounts(), 500):
+            found_values = True
+            edges, warnings = service_provider_edges(
+                INBOUND_PRODUCER,
+                fact,
+                native=None,
+                trusted_issuer=None,
+                routes=(),
+                accounts=batch,
             )
+            log_inbound_warnings(warnings)
+            for edge in edges:
+                if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE:
+                    yield edge
+                elif edge.kind == ek.SAML_HAS_ACCOUNT:
+                    if not isinstance(edge.end, EdgePath):
+                        raise FactError("inbound account endpoint is not an ID")
+                    if edge.end.value not in directly_linked_account_ids:
+                        yield edge
+        if not found_values:
+            _, warnings = service_provider_edges(
+                INBOUND_PRODUCER, fact, native=None, trusted_issuer=None, routes=()
+            )
+            log_inbound_warnings(warnings)
 
     @property
     def edges(self):
-        yield Edge(
-            kind=ek.SAML_IMPLEMENTS,
-            start=OktaOwnedEdgePath(value=self.idp_id, match_by="id"),
-            end=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            properties=SamlRelationshipProperties(traversable=False),
+        issuer, _, routes = self._evidence
+        edges, _ = service_provider_edges(
+            INBOUND_PRODUCER,
+            self._fact,
+            native=OktaOwnedEdgePath(value=self.idp_id, match_by="id"),
+            trusted_issuer=(
+                IssuerFact(entity_id=issuer) if issuer and issuer.strip() else None
+            ),
+            routes=[route.as_fact() for route in routes],
         )
-        if self.issuer_id:
-            yield Edge(
-                kind=ek.SAML_TRUSTS_ISSUER,
-                start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                end=OktaOwnedEdgePath(value=self.issuer_id, match_by="id"),
-                properties=SamlRelationshipProperties(traversable=False),
-            )
-        for acs_id in self.acs_ids:
-            yield Edge(
-                kind=ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE,
-                start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                end=OktaOwnedEdgePath(value=acs_id, match_by="id"),
-                properties=SamlRelationshipProperties(traversable=False),
-            )
+        yield from (
+            edge for edge in edges if edge.kind != ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD
+        )
         yield from self._account_resolution_edges
 
 
 @app.asset(
-    node=NodeDef(
-        icon="link",
-        kind=nk.SAML_ACCOUNT_RESOLUTION_RULE,
-        description="Normalized source-proven Okta account-resolution rule",
-        properties=SamlAccountResolutionRuleProperties,
-    ),
+    node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE],
     edges=[
         EdgeDef(
             start=nk.SAML_ACCOUNT_RESOLUTION_RULE,
@@ -2601,42 +2654,32 @@ class SamlAccountResolutionRule(BaseAsset):
 
     @property
     def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_ACCOUNT_RESOLUTION_RULE],
-            properties=SamlAccountResolutionRuleProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=f"{self.idp_name} exact login resolution",
-                displayname=f"{self.idp_name} exact login resolution",
-                environmentid=self._lookup.org_id(),
-                idp_id=self.idp_id,
-                idp_name=self.idp_name,
-                expression_language=self.expression_language,
-                expression_profile=self.expression_profile,
-                expression=self.expression,
-                summary=self.summary,
-                schema_contract_version=SAML_CONTRACT_VERSION,
-            ),
+        rule = inbound_rule(inbound_assertion_field(self.expression))
+        assert rule is not None
+        return account_resolution_rule_node(INBOUND_PRODUCER, self._fact, rule)
+
+    @property
+    def _fact(self) -> ServiceProviderFact:
+        return inbound_provider_fact(
+            inbound_environment_id(cast(OktaLookup, self._lookup)),
+            self.idp_id,
+            self.idp_name,
+            True,
+            assertion_field=inbound_assertion_field(self.expression),
         )
 
     @property
     def edges(self):
-        yield Edge(
-            kind=ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD,
-            start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            end=OktaOwnedEdgePath(value=self.field_id, match_by="id"),
-            properties=SamlRelationshipProperties(traversable=False),
+        edges, _ = service_provider_edges(
+            INBOUND_PRODUCER, self._fact, native=None, trusted_issuer=None, routes=()
+        )
+        yield from (
+            edge for edge in edges if edge.kind == ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD
         )
 
 
 @app.asset(
-    node=NodeDef(
-        icon="tag",
-        kind=nk.SAML_ACCOUNT_RESOLUTION_FIELD,
-        description="Normalized Okta login field used for SAML account resolution",
-        properties=SamlAccountResolutionFieldProperties,
-    ),
+    node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_FIELD],
 )
 class SamlAccountResolutionField(BaseAsset):
     model_config = ConfigDict(populate_by_name=True)
@@ -2648,20 +2691,12 @@ class SamlAccountResolutionField(BaseAsset):
 
     @property
     def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_ACCOUNT_RESOLUTION_FIELD],
-            properties=SamlAccountResolutionFieldProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.account_field_name,
-                displayname=f"{self.idp_name} account {self.account_field_name}",
-                environmentid=self._lookup.org_id(),
-                idp_id=self.idp_id,
-                idp_name=self.idp_name,
-                account_field_name=self.account_field_name,
-                schema_contract_version=SAML_CONTRACT_VERSION,
+        return account_resolution_field_node(
+            INBOUND_PRODUCER,
+            inbound_provider_fact(
+                inbound_environment_id(self._lookup), self.idp_id, self.idp_name, True
             ),
+            self.account_field_name,
         )
 
     @property

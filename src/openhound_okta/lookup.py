@@ -171,6 +171,22 @@ class OktaLookup(LookupManager):
             cursor.close()
 
     @lru_cache
+    def inbound_saml_evidence(
+        self, idp_id: str
+    ) -> tuple[str | None, str | None, tuple[str, ...]]:
+        """Read the set-based join of previously collected inbound facts."""
+        rows = self.client.execute(
+            f"SELECT issuer_entity_id, rule_expression, routes FROM {self.schema}.saml_inbound_evidence WHERE idp_id = ?",
+            [idp_id],
+        ).fetchall()
+        if len(rows) != 1:
+            raise ValueError(
+                f"inbound SAML evidence for {idp_id} is missing or conflicting"
+            )
+        issuer, expression, routes = rows[0]
+        return issuer, expression, tuple(routes or ())
+
+    @lru_cache
     def directly_linked_saml_account_ids(self, idp_id: str) -> frozenset[str]:
         """Return native Okta accounts already linked to one inbound IdP."""
 

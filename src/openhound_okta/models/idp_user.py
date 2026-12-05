@@ -2,16 +2,20 @@ from datetime import datetime
 
 from openhound.core.asset import BaseAsset, EdgeDef
 from openhound.core.models.entries_dataclass import Edge, EdgeProperties
+from openhound_saml_producer.facts import AccountFact
+from openhound_saml_producer.sp import service_provider_edges
 from pydantic import BaseModel, ConfigDict, Field
 
 from openhound_okta.graph import OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek, nodes as nk
 from openhound_okta.main import app
 from openhound_okta.models.saml import (
-    SamlAccountEdgeProperties,
+    INBOUND_PRODUCER,
+    inbound_environment_id,
+    inbound_provider_fact,
+    log_inbound_warnings,
     saml_idp_user_identity_evidence,
     saml_match_source,
-    saml_service_provider_id,
     normalize_okta_account_state,
 )
 from openhound_okta.utils.entra_tenant import EntraTenantIdResolver
@@ -121,31 +125,39 @@ class IDPUser(BaseAsset):
         evidence = saml_idp_user_identity_evidence(self)
         if not evidence["match_values"]:
             return
-        try:
-            lookup = self._lookup
-        except AttributeError:
-            account_state = "unknown"
-        else:
-            account_state = normalize_okta_account_state(lookup.user_status(self.id))
-
-        yield Edge(
-            kind=ek.SAML_HAS_ACCOUNT,
-            start=OktaOwnedEdgePath(
-                value=saml_service_provider_id(self.idp_id), match_by="id"
-            ),
-            end=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            properties=SamlAccountEdgeProperties(
-                traversable=False,
-                match_values=evidence["match_values"],
-                email_match_values=evidence["email_match_values"],
-                entra_object_id_match_values=evidence["entra_object_id_match_values"],
-                scoped_exact_match_values=evidence["scoped_exact_match_values"],
-                source_property=saml_match_source(self.idp_subject_user_name_template),
-                account_state=account_state,
-                direct_binding=True,
-                direct_binding_source="GET /api/v1/idps/{idpId}/users",
+        lookup = self._lookup
+        provider = inbound_provider_fact(
+            inbound_environment_id(lookup),
+            self.idp_id,
+            self.idp_name,
+            self.idp_status == "ACTIVE",
+        )
+        edges, warnings = service_provider_edges(
+            INBOUND_PRODUCER,
+            provider,
+            native=None,
+            trusted_issuer=None,
+            routes=(),
+            accounts=(
+                AccountFact(
+                    account=OktaOwnedEdgePath(value=self.id, match_by="id"),
+                    match_values=evidence["match_values"],
+                    email_match_values=evidence["email_match_values"],
+                    entra_object_id_match_values=evidence[
+                        "entra_object_id_match_values"
+                    ],
+                    scoped_exact_match_values=evidence["scoped_exact_match_values"],
+                    source_field=saml_match_source(self.idp_subject_user_name_template),
+                    account_state=normalize_okta_account_state(
+                        lookup.user_status(self.id)
+                    ),
+                    direct_binding=True,
+                    direct_binding_source="GET /api/v1/idps/{idpId}/users",
+                ),
             ),
         )
+        log_inbound_warnings(warnings)
+        yield from edges
 
     @property
     def edges(self):

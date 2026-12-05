@@ -13,6 +13,7 @@ import pytest
 
 from openhound_okta.models import Application, IdentityProvider
 from openhound_okta.models import saml
+from openhound_saml_producer.testing.conformance import assert_conformant
 
 
 BASELINE_DIR = Path(__file__).parent / "test_data" / "saml_baseline"
@@ -121,6 +122,63 @@ def _convert_tenant(
     return graph
 
 
+def _assert_inbound_conformant(graph: RowsByTable) -> None:
+    """Check the producer-built inbound subgraph in the real convert output."""
+    providers = {
+        node["id"] for node in graph["nodes"] if "SAML_ServiceProvider" in node["kinds"]
+    }
+    provider_edges = [
+        edge
+        for edge in graph["edges"]
+        if edge["kind"].startswith("SAML_")
+        and (
+            edge["start"].get("value") in providers
+            or edge["end"].get("value") in providers
+        )
+    ]
+    rule_ids = {
+        edge["end"]["value"]
+        for edge in provider_edges
+        if edge["kind"] == "SAML_HasAccountResolutionRule"
+    }
+    rule_edges = [
+        edge
+        for edge in graph["edges"]
+        if edge["kind"] == "SAML_UsesAccountResolutionField"
+        and edge["start"].get("value") in rule_ids
+    ]
+    field_ids = {edge["end"]["value"] for edge in rule_edges}
+    value_edges = [
+        edge
+        for edge in graph["edges"]
+        if edge["kind"] == "SAML_HasAccountResolutionValue"
+        and edge["end"].get("value") in field_ids
+    ]
+    edges = provider_edges + rule_edges + value_edges
+    node_ids = (
+        providers
+        | rule_ids
+        | field_ids
+        | {
+            edge["end"]["value"]
+            for edge in provider_edges
+            if edge["kind"] in {"SAML_TrustsIssuer", "SAML_HasAssertionConsumerService"}
+        }
+    )
+    nodes = [node for node in graph["nodes"] if node["id"] in node_ids]
+    assert nodes and edges
+    assert (
+        assert_conformant(
+            {"graph": {"nodes": nodes, "edges": edges}}, producer=saml.INBOUND_PRODUCER
+        )
+        == []
+    )
+    keys = [
+        (edge["start"]["value"], edge["kind"], edge["end"]["value"]) for edge in edges
+    ]
+    assert len(keys) == len(set(keys))
+
+
 @pytest.mark.parametrize("mode", ["expanded", "shadow"])
 def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
     """Retain every record and property except the converter's run timestamp."""
@@ -135,6 +193,7 @@ def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
 
     for node in graph["nodes"]:
         node["properties"].pop("last_seen", None)
+    _assert_inbound_conformant(graph)
     # IDs can be shared. Whole-record tie breaks also preserve repeated edges.
     graph["nodes"].sort(key=lambda node: (node["id"], _json(node)))
     graph["edges"].sort(key=_json)
@@ -144,3 +203,17 @@ def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
     if os.environ.get("UPDATE_SAML_BASELINE") == "1":
         baseline.write_text(actual, encoding="utf-8")
     assert actual == baseline.read_text(encoding="utf-8")
+
+
+def test_blank_inbound_issuer_is_withheld_in_whole_convert(tmp_path: Path) -> None:
+    """A blank saved issuer cannot abort conversion or create a trust edge."""
+    tenants = json.loads((BASELINE_DIR / "input.json").read_text(encoding="utf-8"))
+    tenant = "preview2.baseline.example.test"
+    rows = tenants[tenant]
+    rows["identity_providers"][0]["protocol"]["credentials"]["trust"]["issuer"] = "   "
+
+    graph = _convert_tenant(tmp_path / tenant, tenant, rows, "expanded")
+
+    assert any("SAML_ServiceProvider" in node["kinds"] for node in graph["nodes"])
+    assert not any(edge["kind"] == "SAML_TrustsIssuer" for edge in graph["edges"])
+    assert any(edge["kind"] == "SAML_HasAccount" for edge in graph["edges"])

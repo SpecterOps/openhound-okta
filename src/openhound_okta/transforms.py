@@ -390,6 +390,39 @@ def aws_role_sources(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> No
     )
 
 
+def saml_inbound_evidence(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
+    """Join the existing collected inbound rows for both saved and new captures."""
+    names = {
+        row[0]
+        for row in con.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = ?",
+            [schema],
+        ).fetchall()
+    }
+
+    def rows(name: str) -> str:
+        if name not in names:
+            return "SELECT NULL::JSON AS j WHERE FALSE"
+        return f"SELECT DISTINCT to_json(t) AS j FROM {schema}.{name} t"
+
+    con.execute(f"""
+        CREATE OR REPLACE TABLE {schema}.saml_inbound_evidence AS
+        WITH providers AS ({rows("saml_service_providers")}),
+             issuers AS ({rows("saml_trusted_issuers")}),
+             rules AS ({rows("saml_account_resolution_rules")}),
+             routes AS ({rows("saml_sp_assertion_consumer_services")})
+        SELECT p.j->>'idp_id' AS idp_id,
+               i.j->>'entity_id' AS issuer_entity_id,
+               r.j->>'expression' AS rule_expression,
+               list(DISTINCT a.j) FILTER (WHERE a.j IS NOT NULL) AS routes
+        FROM providers p
+        LEFT JOIN issuers i ON (p.j->>'issuer_id') = (i.j->>'id')
+        LEFT JOIN rules r ON (p.j->>'account_resolution_rule_id') = (r.j->>'id')
+        LEFT JOIN routes a ON (p.j->>'idp_id') = (a.j->>'app_id')
+        GROUP BY 1, 2, 3
+    """)
+
+
 def transforms(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
     ensure_users_id_index(con, schema)
     principals_with_admin_roles(con, schema)
@@ -398,3 +431,4 @@ def transforms(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
     non_admin_groups(con, schema)
     non_admin_apps(con, schema)
     aws_role_sources(con, schema)
+    saml_inbound_evidence(con, schema)
