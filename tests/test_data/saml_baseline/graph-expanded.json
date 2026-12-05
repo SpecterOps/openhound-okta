@@ -1,0 +1,4421 @@
+{
+  "edges": [
+    {
+      "end": {
+        "kind": "GH_Organization",
+        "match_by": "property",
+        "property_matchers": [
+          {
+            "key": "name",
+            "operator": "equals",
+            "value": "example-fixture"
+          }
+        ]
+      },
+      "kind": "Okta_OutboundOrgSSO",
+      "properties": {
+        "composed": false,
+        "mode": "SAML_2_0",
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-GITHUB-ORG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-BLOCKED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-NO-EFFECTIVE-ASSIGNMENT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-AWS"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-AWS"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-OPS"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-OPS"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-TARGET"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW2"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00G-TARGET"
+      },
+      "kind": "Okta_MemberOf",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-BLOCKED"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-NO-EFFECTIVE-ASSIGNMENT"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW2"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "Okta_IdentityProviderFor",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "Okta_OutboundSSO",
+      "properties": {
+        "composed": false,
+        "mode": "OPENID_CONNECT",
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "Okta_OutboundSSO",
+      "properties": {
+        "composed": false,
+        "mode": "SAML_2_0",
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "Okta_UserSync",
+      "properties": {
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "Okta_UserSync",
+      "properties": {
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      },
+      "kind": "SAML_HasAccount",
+      "properties": {
+        "account_state": "enabled",
+        "composed": false,
+        "direct_binding": true,
+        "direct_binding_source": "GET /api/v1/idps/{idpId}/users",
+        "email_match_values": [
+          "target@preview2.baseline.example.test"
+        ],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "target@preview2.baseline.example.test",
+          "00u-all"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [
+          "00u-all"
+        ],
+        "source_properties": [],
+        "source_property": "idpuser.email",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-UNLINKED"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW2"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "00U-UNLINKED"
+      },
+      "kind": "SAML_HasAccount",
+      "properties": {
+        "account_state": "enabled",
+        "composed": false,
+        "direct_binding": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "unlinked@preview2.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [],
+        "source_properties": [],
+        "source_property": "profile.login",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ASANA"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-AWS-CATALOG"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "assignment_priority": 0,
+        "assignment_profile_fields": [],
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00G-AWS"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-AWS-CATALOG"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-GITHUB-EMU"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW2"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-GITHUB-ORG"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-GLOBALPROTECT"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-INBOUND"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW2"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-JAMF"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-MIRO-CUSTOM"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-MIRO-DEFAULT"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ORG2ORG-OIDC"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ORG2ORG-OIDC"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ORG2ORG-SAML"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ORG2ORG-SAML"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-FIXED"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-FIXED"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-LIST"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "assignment_priority": 0,
+        "assignment_profile_fields": [],
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-LIST"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-STRING"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "assignment_priority": 0,
+        "assignment_profile_fields": [],
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00G-ADMINS"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-STRING"
+      },
+      "kind": "Okta_AppAssignment",
+      "properties": {
+        "assignment_priority": 1,
+        "assignment_profile_fields": [],
+        "composed": false,
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00G-OPS"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ROLE-STRING"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-SLACK"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "0OA-ZOOM"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "JAMF.EXAMPLE.TEST-SSO"
+      },
+      "kind": "Okta_OutboundOrgSSO",
+      "properties": {
+        "composed": false,
+        "mode": "SAML_2_0",
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-JAMF"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACCOUNT-RESOLUTION-FIELD:0OA-INBOUND:LOGIN"
+      },
+      "kind": "SAML_HasAccountResolutionValue",
+      "properties": {
+        "canonical_match_values": [
+          "target@preview2.baseline.example.test"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "target@preview2.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-TARGET"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACCOUNT-RESOLUTION-FIELD:0OA-INBOUND:LOGIN"
+      },
+      "kind": "SAML_HasAccountResolutionValue",
+      "properties": {
+        "canonical_match_values": [
+          "unlinked@preview2.baseline.example.test"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "unlinked@preview2.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-UNLINKED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACCOUNT-RESOLUTION-FIELD:0OA-INBOUND:LOGIN"
+      },
+      "kind": "SAML_UsesAccountResolutionField",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACCOUNT-RESOLUTION-RULE:0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACCOUNT-RESOLUTION-RULE:0OA-INBOUND"
+      },
+      "kind": "SAML_HasAccountResolutionRule",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-ASANA:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ASANA"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-AWS-CATALOG:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-GITHUB-EMU:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GITHUB-EMU"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-GITHUB-ORG:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GITHUB-ORG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-GLOBALPROTECT:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GLOBALPROTECT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-JAMF:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-JAMF"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-MIRO-CUSTOM:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-MIRO-CUSTOM"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-MIRO-DEFAULT:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-MIRO-DEFAULT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-ORG2ORG-SAML:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ORG2ORG-SAML"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-ROLE-FIXED:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-ROLE-LIST:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-ROLE-STRING:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-SLACK:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-SLACK"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ACS:0OA-ZOOM:0"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ZOOM"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-AWS-CATALOG:0"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-AWS-CATALOG:0"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "arn:aws:iam::000000000000:saml-provider/Example,arn:aws:iam::000000000000:role/Mapped"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "arn:aws:iam::000000000000:saml-provider/Example,arn:aws:iam::000000000000:role/Mapped"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-AWS-CATALOG:1"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-AWS-CATALOG:1"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [],
+        "composed": false,
+        "incomplete": true,
+        "incomplete_reason": "role_session_name_source_unproven",
+        "match_values": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ORG2ORG-SAML:0"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ORG2ORG-SAML"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:0"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:1"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:1"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "arn:aws:iam::000000000000:role/Viewer,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "arn:aws:iam::000000000000:role/Viewer,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:2"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-LIST:0"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-LIST:0"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "traversable": false,
+        "unsafe_match_values": [
+          "partial@preview1.baseline.example.test"
+        ]
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-LIST:1"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-LIST:1"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example",
+          "arn:aws:iam::000000000000:role/Audit,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example",
+          "arn:aws:iam::000000000000:role/Audit,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:0"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:1"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:1"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example",
+          "arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example",
+          "arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:1"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [],
+        "composed": false,
+        "incomplete": true,
+        "incomplete_reason": "okta_null_clause_gives_empty_value",
+        "match_values": [
+          "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false,
+        "unsafe_match_values": [
+          "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example"
+        ]
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:2"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:2"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:2"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:3"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:3"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "Engineering"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "Engineering"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.department",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:3"
+      },
+      "kind": "SAML_HasClaimValue",
+      "properties": {
+        "canonical_match_values": [
+          "Engineering"
+        ],
+        "composed": false,
+        "incomplete": false,
+        "match_values": [
+          "Engineering"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.department",
+        "traversable": false,
+        "unsafe_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-ASANA"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ASANA"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-AWS-CATALOG"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-GITHUB-EMU"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GITHUB-EMU"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-GITHUB-ORG"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GITHUB-ORG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-GLOBALPROTECT"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GLOBALPROTECT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-JAMF"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-JAMF"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-MIRO-CUSTOM"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-MIRO-CUSTOM"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-MIRO-DEFAULT"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-MIRO-DEFAULT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-ORG2ORG-SAML"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ORG2ORG-SAML"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-ROLE-FIXED"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-ROLE-LIST"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-ROLE-STRING"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-SLACK"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-SLACK"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:ISSUER:0OA-ZOOM"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ZOOM"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ASANA"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-ASANA"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [],
+        "source_properties": [],
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-AWS-CATALOG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GITHUB-EMU"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-GITHUB-EMU"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GITHUB-ORG"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-GITHUB-ORG"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-GLOBALPROTECT"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-GLOBALPROTECT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-JAMF"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-JAMF"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-MIRO-CUSTOM"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-MIRO-CUSTOM"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-MIRO-DEFAULT"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-MIRO-DEFAULT"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ORG2ORG-SAML"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "direct_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "source_properties": [
+          "user.login"
+        ],
+        "source_property": "user.login",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ORG2ORG-SAML"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-ORG2ORG-SAML"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "direct_assignment",
+        "composed": false,
+        "email_match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [],
+        "source_properties": [
+          "user.email"
+        ],
+        "source_property": "user.email",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-ROLE-FIXED"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [],
+        "source_properties": [],
+        "source_property": "user.login",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-ROLE-LIST"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "source_properties": [
+          "user.login"
+        ],
+        "source_property": "user.login",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "source_properties": [
+          "user.login"
+        ],
+        "source_property": "user.login",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-ROLE-STRING"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-SLACK"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-SLACK"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:PROVIDER:0OA-ZOOM"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-ZOOM"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SP-ACS:0OA-INBOUND:0"
+      },
+      "kind": "SAML_HasAssertionConsumerService",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "OKTA:SAML:TRUSTED-ISSUER:57AB901172D523CA31E6D5FCF0B9DE64666173463FC3C92124400880B77DFB47"
+      },
+      "kind": "SAML_TrustsIssuer",
+      "properties": {
+        "composed": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "00G-ADMINS",
+      "kinds": [
+        "Okta_Group",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Admins",
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00g-admins",
+        "name": "ADMINS",
+        "okta_domain": "preview1.baseline.example.test",
+        "okta_group_type": "OKTA_GROUP",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00G-AWS",
+      "kinds": [
+        "Okta_Group",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "aws#example#Mapped#000000000000",
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00g-aws",
+        "name": "AWS#EXAMPLE#MAPPED#000000000000",
+        "okta_domain": "preview1.baseline.example.test",
+        "okta_group_type": "OKTA_GROUP",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00G-OPS",
+      "kinds": [
+        "Okta_Group",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Operations",
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00g-ops",
+        "name": "OPERATIONS",
+        "okta_domain": "preview1.baseline.example.test",
+        "okta_group_type": "OKTA_GROUP",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00G-TARGET",
+      "kinds": [
+        "Okta_Group",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Target",
+        "environmentid": "00O-PREVIEW2",
+        "has_role_assignments": false,
+        "id": "00g-target",
+        "name": "TARGET",
+        "okta_domain": "preview2.baseline.example.test",
+        "okta_group_type": "OKTA_GROUP",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "00O-PREVIEW1",
+      "kinds": [
+        "Okta_Organization",
+        "Okta"
+      ],
+      "properties": {
+        "collected": true,
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Baseline preview1",
+        "environmentid": "00O-PREVIEW1",
+        "id": "00o-preview1",
+        "name": "PREVIEW1.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview1.baseline.example.test",
+        "status": "ACTIVE",
+        "subdomain": "preview1",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00O-PREVIEW2",
+      "kinds": [
+        "Okta_Organization",
+        "Okta"
+      ],
+      "properties": {
+        "collected": true,
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Baseline preview2",
+        "environmentid": "00O-PREVIEW2",
+        "id": "00o-preview2",
+        "name": "PREVIEW2.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview2.baseline.example.test",
+        "status": "ACTIVE",
+        "subdomain": "preview2",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "00U-ALL",
+      "kinds": [
+        "Okta_User",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "department": "Engineering",
+        "displayname": "all@preview1.baseline.example.test",
+        "email": "all@preview1.baseline.example.test",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00u-all",
+        "login": "all@preview1.baseline.example.test",
+        "name": "ALL@PREVIEW1.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview1.baseline.example.test",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00U-BLOCKED",
+      "kinds": [
+        "Okta_User",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "department": "Engineering",
+        "displayname": "blocked@preview1.baseline.example.test",
+        "email": "blocked@preview1.baseline.example.test",
+        "enabled": false,
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00u-blocked",
+        "login": "blocked@preview1.baseline.example.test",
+        "name": "BLOCKED@PREVIEW1.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview1.baseline.example.test",
+        "status": "SUSPENDED",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00U-NO-EFFECTIVE-ASSIGNMENT",
+      "kinds": [
+        "Okta_User",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "department": "Engineering",
+        "displayname": "no-effective-assignment@preview1.baseline.example.test",
+        "email": "no-effective-assignment@preview1.baseline.example.test",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00u-no-effective-assignment",
+        "login": "no-effective-assignment@preview1.baseline.example.test",
+        "name": "NO-EFFECTIVE-ASSIGNMENT@PREVIEW1.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview1.baseline.example.test",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00U-PARTIAL",
+      "kinds": [
+        "Okta_User",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "department": "Engineering",
+        "displayname": "partial@preview1.baseline.example.test",
+        "email": "partial@preview1.baseline.example.test",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "has_role_assignments": false,
+        "id": "00u-partial",
+        "login": "partial@preview1.baseline.example.test",
+        "name": "PARTIAL@PREVIEW1.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview1.baseline.example.test",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "00U-TARGET",
+      "kinds": [
+        "Okta_User",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "department": "Engineering",
+        "displayname": "target@preview2.baseline.example.test",
+        "email": "target@preview2.baseline.example.test",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW2",
+        "has_role_assignments": false,
+        "id": "00u-target",
+        "login": "target@preview2.baseline.example.test",
+        "name": "TARGET@PREVIEW2.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview2.baseline.example.test",
+        "status": "ACTIVE",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "00U-UNLINKED",
+      "kinds": [
+        "Okta_User",
+        "Okta"
+      ],
+      "properties": {
+        "created": "2026-01-01T00:00:00+00:00",
+        "department": "Engineering",
+        "displayname": "unlinked@preview2.baseline.example.test",
+        "email": "unlinked@preview2.baseline.example.test",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW2",
+        "has_role_assignments": false,
+        "id": "00u-unlinked",
+        "login": "unlinked@preview2.baseline.example.test",
+        "name": "UNLINKED@PREVIEW2.BASELINE.EXAMPLE.TEST",
+        "okta_domain": "preview2.baseline.example.test",
+        "status": "ACTIVE",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-ASANA",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "asana",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Asana",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-asana",
+        "label": "Asana",
+        "name": "ASANA",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-asana",
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-AWS-CATALOG",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_filter": "okta",
+        "app_type": "amazon_aws",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "AWS Account Federation",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "group_filter": "^aws\\#\\S+\\#(?{{role}}[\\w\\-]+)\\#(?{{accountid}}\\d+)$",
+        "has_role_assignments": false,
+        "id": "0oa-aws-catalog",
+        "identity_provider_arn": "arn:aws:iam::000000000000:saml-provider/Example",
+        "join_all_roles": false,
+        "label": "AWS Account Federation",
+        "name": "AWS ACCOUNT FEDERATION",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-aws-catalog",
+        "role_value_pattern": "arn:aws:iam::${accountid}:saml-provider/Example,arn:aws:iam::${accountid}:role/${role}",
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test",
+        "url": "https://aws.example.test/saml",
+        "use_group_mapping": true
+      }
+    },
+    {
+      "id": "0OA-GITHUB-EMU",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "githubenterprisemanageduser",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "GitHub Enterprise Managed Users",
+        "enterprise_name": "example-fixture",
+        "environmentid": "00O-PREVIEW2",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-github-emu",
+        "label": "GitHub Enterprise Managed Users",
+        "name": "GITHUB ENTERPRISE MANAGED USERS",
+        "okta_domain": "preview2.baseline.example.test",
+        "orn": "orn:okta:application:0oa-github-emu",
+        "saml_route_setting_fields": [
+          "enterprise_name"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-GITHUB-ORG",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "githubcloud",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "GitHub organization",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "github_org": "example-fixture",
+        "has_role_assignments": false,
+        "id": "0oa-github-org",
+        "label": "GitHub organization",
+        "name": "GITHUB ORGANIZATION",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-github-org",
+        "saml_route_setting_fields": [
+          "github_org"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-GLOBALPROTECT",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "panw_globalprotect",
+        "base_url": "https://vpn.example.test",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "GlobalProtect",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-globalprotect",
+        "label": "GlobalProtect",
+        "name": "GLOBALPROTECT",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-globalprotect",
+        "saml_route_setting_fields": [
+          "base_url"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-INBOUND",
+      "kinds": [
+        "Okta_IdentityProvider",
+        "Okta"
+      ],
+      "properties": {
+        "auto_user_provisioning": false,
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Inbound Org2Org",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW2",
+        "governed_group_ids": [],
+        "id": "0oa-inbound",
+        "name": "INBOUND ORG2ORG",
+        "okta_domain": "preview2.baseline.example.test",
+        "protocol_type": "SAML2",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test",
+        "type": "SAML2",
+        "url": "https://preview1.baseline.example.test/app/okta_org2org/sso/saml"
+      }
+    },
+    {
+      "id": "0OA-JAMF",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "jamfsoftwareserver",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Jamf Pro",
+        "domain": "jamf.example.test",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-jamf",
+        "label": "Jamf Pro",
+        "name": "JAMF PRO",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-jamf",
+        "saml_route_setting_fields": [
+          "domain"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-MIRO-CUSTOM",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "realtime_board",
+        "created": "2026-01-01T00:00:00+00:00",
+        "custom_acs_url": "https://fixture-example.miro.com/sso/saml",
+        "custom_entity_id": "https://fixture-example.miro.com/",
+        "displayname": "Miro custom",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-miro-custom",
+        "label": "Miro custom",
+        "name": "MIRO CUSTOM",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-miro-custom",
+        "saml_route_setting_fields": [
+          "custom_acs_url",
+          "custom_entity_id"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-MIRO-DEFAULT",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "realtime_board",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Miro default",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-miro-default",
+        "label": "Miro default",
+        "name": "MIRO DEFAULT",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-miro-default",
+        "saml_route_setting_fields": [
+          "custom_acs_url",
+          "custom_entity_id"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-ORG2ORG-OIDC",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "okta_org2org",
+        "base_url": "https://preview2.baseline.example.test",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Org2Org OIDC",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-org2org-oidc",
+        "label": "Org2Org OIDC",
+        "name": "ORG2ORG OIDC",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-org2org-oidc",
+        "sign_on_mode": "OPENID_CONNECT",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-ORG2ORG-SAML",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "acs_url": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+        "app_type": "okta_org2org",
+        "aud_restriction": "urn:example:okta:inbound-sp",
+        "base_url": "https://preview2.baseline.example.test",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Org2Org SAML",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-org2org-saml",
+        "label": "Org2Org SAML",
+        "name": "ORG2ORG SAML",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-org2org-saml",
+        "saml_route_setting_fields": [
+          "acs_url",
+          "aud_restriction",
+          "base_url"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-ROLE-FIXED",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "template_saml_2_0",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "AWS Role fixed",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-role-fixed",
+        "label": "AWS Role fixed",
+        "name": "AWS ROLE FIXED",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-role-fixed",
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test",
+        "url": "https://aws.example.test/saml"
+      }
+    },
+    {
+      "id": "0OA-ROLE-LIST",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "template_saml_2_0",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "AWS Role list",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-role-list",
+        "label": "AWS Role list",
+        "name": "AWS ROLE LIST",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-role-list",
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test",
+        "url": "https://aws.example.test/saml"
+      }
+    },
+    {
+      "id": "0OA-ROLE-STRING",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "template_saml_2_0",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "AWS Role string",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-role-string",
+        "label": "AWS Role string",
+        "name": "AWS ROLE STRING",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-role-string",
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test",
+        "url": "https://aws.example.test/saml"
+      }
+    },
+    {
+      "id": "0OA-SLACK",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "slack",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Slack",
+        "domain": "example-fixture",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-slack",
+        "label": "Slack",
+        "name": "SLACK",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-slack",
+        "saml_route_setting_fields": [
+          "domain"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-ZOOM",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "zoomus",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "Zoom",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-zoom",
+        "label": "Zoom",
+        "name": "ZOOM",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-zoom",
+        "saml_route_setting_fields": [
+          "sub_domain"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "sub_domain": "example-fixture",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACCOUNT-RESOLUTION-FIELD:0OA-INBOUND:LOGIN",
+      "kinds": [
+        "SAML_AccountResolutionField",
+        "SAML"
+      ],
+      "properties": {
+        "account_field_name": "login",
+        "displayname": "Inbound Org2Org account login",
+        "environmentid": "00O-PREVIEW2",
+        "id": "okta:saml:account-resolution-field:0oa-inbound:login",
+        "idp_id": "0oa-inbound",
+        "idp_name": "Inbound Org2Org",
+        "name": "LOGIN",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACCOUNT-RESOLUTION-RULE:0OA-INBOUND",
+      "kinds": [
+        "SAML_AccountResolutionRule",
+        "SAML"
+      ],
+      "properties": {
+        "displayname": "Inbound Org2Org exact login resolution",
+        "environmentid": "00O-PREVIEW2",
+        "expression": "account.fields.exists(field, field.name == \"login\" && assertion.email_match_values.exists(value, value in field.match_values))",
+        "expression_language": "cel",
+        "expression_profile": "saml_account_resolution_v1",
+        "id": "okta:saml:account-resolution-rule:0oa-inbound",
+        "idp_id": "0oa-inbound",
+        "idp_name": "Inbound Org2Org",
+        "name": "INBOUND ORG2ORG EXACT LOGIN RESOLUTION",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "summary": "Any assertion email value exactly matches account field \"login\"",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-ASANA:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "documented_static_asana_acs",
+        "acs_url": "https://app.asana.com/-/saml/consume",
+        "app_id": "0oa-asana",
+        "app_label": "Asana",
+        "app_name": "asana",
+        "displayname": "https://app.asana.com/-/saml/consume",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_static_default_route",
+        "id": "okta:saml:acs:0oa-asana:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://APP.ASANA.COM/-/SAML/CONSUME",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "documented_asana_default_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://app.asana.com",
+        "sp_entity_source_field": "observed_static_asana_audience",
+        "target_product_family": "asana",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-AWS-CATALOG:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.signOn.ssoAcsUrl",
+        "acs_url": "https://aws.example.test/saml",
+        "app_id": "0oa-aws-catalog",
+        "app_label": "AWS Account Federation",
+        "app_name": "amazon_aws",
+        "displayname": "https://aws.example.test/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "explicit_generic",
+        "id": "okta:saml:acs:0oa-aws-catalog:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://AWS.EXAMPLE.TEST/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.signOn",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "urn:example:aws:catalog",
+        "sp_entity_source_field": "settings.signOn.audience",
+        "target_product_family": "generic_saml",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-GITHUB-EMU:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.enterpriseName",
+        "acs_url": "https://github.com/enterprises/example-fixture/saml/consume",
+        "app_id": "0oa-github-emu",
+        "app_label": "GitHub Enterprise Managed Users",
+        "app_name": "githubenterprisemanageduser",
+        "displayname": "https://github.com/enterprises/example-fixture/saml/consume",
+        "environmentid": "00O-PREVIEW2",
+        "extraction_mode": "allowlisted_deterministic_route",
+        "id": "okta:saml:acs:0oa-github-emu:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://GITHUB.COM/ENTERPRISES/EXAMPLE-FIXTURE/SAML/CONSUME",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app+documented_github_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://github.com/enterprises/example-fixture",
+        "sp_entity_source_field": "settings.app.enterpriseName",
+        "target_product_family": "github_enterprise",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-GITHUB-ORG:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.githubOrg",
+        "acs_url": "https://github.com/orgs/example-fixture/saml/consume",
+        "app_id": "0oa-github-org",
+        "app_label": "GitHub organization",
+        "app_name": "githubcloud",
+        "displayname": "https://github.com/orgs/example-fixture/saml/consume",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_deterministic_route",
+        "id": "okta:saml:acs:0oa-github-org:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://GITHUB.COM/ORGS/EXAMPLE-FIXTURE/SAML/CONSUME",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app+documented_github_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://github.com/orgs/example-fixture",
+        "sp_entity_source_field": "settings.app.githubOrg",
+        "target_product_family": "github_organization",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-GLOBALPROTECT:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.baseURL",
+        "acs_url": "https://vpn.example.test/SAML20/SP/ACS",
+        "app_id": "0oa-globalprotect",
+        "app_label": "GlobalProtect",
+        "app_name": "panw_globalprotect",
+        "displayname": "https://vpn.example.test/SAML20/SP/ACS",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_deterministic_route",
+        "id": "okta:saml:acs:0oa-globalprotect:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://VPN.EXAMPLE.TEST/SAML20/SP/ACS",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app+documented_globalprotect_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://vpn.example.test/SAML20/SP",
+        "sp_entity_source_field": "settings.app.baseURL",
+        "target_product_family": "palo_alto_globalprotect",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-JAMF:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.domain",
+        "acs_url": "https://jamf.example.test/saml/SSO",
+        "app_id": "0oa-jamf",
+        "app_label": "Jamf Pro",
+        "app_name": "jamfsoftwareserver",
+        "displayname": "https://jamf.example.test/saml/SSO",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_deterministic_route",
+        "id": "okta:saml:acs:0oa-jamf:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://JAMF.EXAMPLE.TEST/SAML/SSO",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app+documented_jamf_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://jamf.example.test/saml/metadata",
+        "sp_entity_source_field": "settings.app.domain",
+        "target_product_family": "jamf_pro",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-MIRO-CUSTOM:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.customAcsUrl",
+        "acs_url": "https://fixture-example.miro.com/sso/saml",
+        "app_id": "0oa-miro-custom",
+        "app_label": "Miro custom",
+        "app_name": "realtime_board",
+        "displayname": "https://fixture-example.miro.com/sso/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "oin_explicit_fields",
+        "id": "okta:saml:acs:0oa-miro-custom:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://FIXTURE-EXAMPLE.MIRO.COM/SSO/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://fixture-example.miro.com/",
+        "sp_entity_source_field": "settings.app.customEntityId",
+        "target_product_family": "miro",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-MIRO-DEFAULT:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "documented_static_miro_acs",
+        "acs_url": "https://miro.com/sso/saml",
+        "app_id": "0oa-miro-default",
+        "app_label": "Miro default",
+        "app_name": "realtime_board",
+        "displayname": "https://miro.com/sso/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_static_default_route",
+        "id": "okta:saml:acs:0oa-miro-default:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://MIRO.COM/SSO/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "documented_miro_default_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://miro.com/",
+        "sp_entity_source_field": "documented_static_miro_sp_entity",
+        "target_product_family": "miro",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-ORG2ORG-SAML:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.acsUrl",
+        "acs_url": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+        "app_id": "0oa-org2org-saml",
+        "app_label": "Org2Org SAML",
+        "app_name": "okta_org2org",
+        "displayname": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "oin_explicit_fields",
+        "id": "okta:saml:acs:0oa-org2org-saml:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://PREVIEW2.BASELINE.EXAMPLE.TEST/SSO/SAML2/0OA-INBOUND",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "urn:example:okta:inbound-sp",
+        "sp_entity_source_field": "settings.app.audRestriction",
+        "target_product_family": "okta_org2org",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-ROLE-FIXED:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.signOn.ssoAcsUrl",
+        "acs_url": "https://aws.example.test/saml",
+        "app_id": "0oa-role-fixed",
+        "app_label": "AWS Role fixed",
+        "app_name": "template_saml_2_0",
+        "displayname": "https://aws.example.test/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "explicit_generic",
+        "id": "okta:saml:acs:0oa-role-fixed:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://AWS.EXAMPLE.TEST/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.signOn",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "urn:example:aws:role-fixed",
+        "sp_entity_source_field": "settings.signOn.audience",
+        "target_product_family": "generic_saml",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-ROLE-LIST:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.signOn.ssoAcsUrl",
+        "acs_url": "https://aws.example.test/saml",
+        "app_id": "0oa-role-list",
+        "app_label": "AWS Role list",
+        "app_name": "template_saml_2_0",
+        "displayname": "https://aws.example.test/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "explicit_generic",
+        "id": "okta:saml:acs:0oa-role-list:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://AWS.EXAMPLE.TEST/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.signOn",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "urn:example:aws:role-list",
+        "sp_entity_source_field": "settings.signOn.audience",
+        "target_product_family": "generic_saml",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-ROLE-STRING:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.signOn.ssoAcsUrl",
+        "acs_url": "https://aws.example.test/saml",
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "displayname": "https://aws.example.test/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "explicit_generic",
+        "id": "okta:saml:acs:0oa-role-string:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://AWS.EXAMPLE.TEST/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.signOn",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "urn:example:aws:role-string",
+        "sp_entity_source_field": "settings.signOn.audience",
+        "target_product_family": "generic_saml",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-SLACK:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.domain",
+        "acs_url": "https://example-fixture.slack.com/sso/saml",
+        "app_id": "0oa-slack",
+        "app_label": "Slack",
+        "app_name": "slack",
+        "displayname": "https://example-fixture.slack.com/sso/saml",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_deterministic_route",
+        "id": "okta:saml:acs:0oa-slack:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://EXAMPLE-FIXTURE.SLACK.COM/SSO/SAML",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app+documented_slack_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://slack.com",
+        "sp_entity_source_field": "documented_static_slack_sp_entity",
+        "target_product_family": "slack",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ACS:0OA-ZOOM:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "settings.app.subDomain",
+        "acs_url": "https://example-fixture.zoom.us/saml/SSO",
+        "app_id": "0oa-zoom",
+        "app_label": "Zoom",
+        "app_name": "zoomus",
+        "displayname": "https://example-fixture.zoom.us/saml/SSO",
+        "environmentid": "00O-PREVIEW1",
+        "extraction_mode": "allowlisted_deterministic_route",
+        "id": "okta:saml:acs:0oa-zoom:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://EXAMPLE-FIXTURE.ZOOM.US/SAML/SSO",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "settings.app+documented_zoom_single_vanity_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "source_technology": "okta",
+        "sp_entity_id": "https://example-fixture.zoom.us",
+        "sp_entity_source_field": "settings.app.subDomain",
+        "target_product_family": "zoom",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-AWS-CATALOG:0",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-aws-catalog",
+        "app_label": "AWS Account Federation",
+        "app_name": "amazon_aws",
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/Role",
+        "claim_type": "attribute",
+        "displayname": "AWS Account Federation:https://aws.amazon.com/SAML/Attributes/Role",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:claim-mapping:0oa-aws-catalog:0",
+        "mapping_origin": "aws_account_federation_role",
+        "mapping_type": "attribute",
+        "name": "HTTPS://AWS.AMAZON.COM/SAML/ATTRIBUTES/ROLE",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified",
+        "name_format_was_omitted": true,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-AWS-CATALOG:1",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-aws-catalog",
+        "app_label": "AWS Account Federation",
+        "app_name": "amazon_aws",
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "claim_type": "attribute",
+        "displayname": "AWS Account Federation:https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:claim-mapping:0oa-aws-catalog:1",
+        "mapping_origin": "aws_account_federation_role_session_name",
+        "mapping_type": "attribute",
+        "name": "HTTPS://AWS.AMAZON.COM/SAML/ATTRIBUTES/ROLESESSIONNAME",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified",
+        "name_format_was_omitted": true,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ORG2ORG-SAML:0",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-org2org-saml",
+        "app_label": "Org2Org SAML",
+        "app_name": "okta_org2org",
+        "claim_name": "NameID",
+        "claim_type": "name_id",
+        "displayname": "Org2Org SAML:NameID",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.login",
+        "format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+        "format_was_omitted": false,
+        "id": "okta:saml:claim-mapping:0oa-org2org-saml:0",
+        "mapping_origin": "subject_name_id",
+        "mapping_type": "name_id",
+        "name": "NAMEID",
+        "name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:0",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-fixed",
+        "app_label": "AWS Role fixed",
+        "app_name": "template_saml_2_0",
+        "claim_name": "NameID",
+        "claim_type": "name_id",
+        "displayname": "AWS Role fixed:NameID",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.email",
+        "format": "urn:oasis:names:tc:SAML:1.0:nameid-format:unspecified",
+        "format_was_omitted": true,
+        "id": "okta:saml:claim-mapping:0oa-role-fixed:0",
+        "mapping_origin": "subject_name_id",
+        "mapping_type": "name_id",
+        "name": "NAMEID",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.email",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:1",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-fixed",
+        "app_label": "AWS Role fixed",
+        "app_name": "template_saml_2_0",
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/Role",
+        "claim_type": "attribute",
+        "displayname": "AWS Role fixed:https://aws.amazon.com/SAML/Attributes/Role",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "\"arn:aws:iam::000000000000:role/Viewer,arn:aws:iam::000000000000:saml-provider/Example\"",
+        "id": "okta:saml:claim-mapping:0oa-role-fixed:1",
+        "mapping_origin": "attribute_statement",
+        "mapping_type": "attribute",
+        "name": "HTTPS://AWS.AMAZON.COM/SAML/ATTRIBUTES/ROLE",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+        "name_format_was_omitted": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "\"arn:aws:iam::000000000000:role/Viewer,arn:aws:iam::000000000000:saml-provider/Example\"",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-FIXED:2",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-fixed",
+        "app_label": "AWS Role fixed",
+        "app_name": "template_saml_2_0",
+        "claim_name": "email",
+        "claim_type": "attribute",
+        "displayname": "AWS Role fixed:email",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.email",
+        "id": "okta:saml:claim-mapping:0oa-role-fixed:2",
+        "mapping_origin": "attribute_statement",
+        "mapping_type": "attribute",
+        "name": "EMAIL",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+        "name_format_was_omitted": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.email",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-LIST:0",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-list",
+        "app_label": "AWS Role list",
+        "app_name": "template_saml_2_0",
+        "claim_name": "NameID",
+        "claim_type": "name_id",
+        "displayname": "AWS Role list:NameID",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.login",
+        "format": "urn:oasis:names:tc:SAML:2.0:nameid-format:transient",
+        "format_was_omitted": false,
+        "id": "okta:saml:claim-mapping:0oa-role-list:0",
+        "mapping_origin": "subject_name_id",
+        "mapping_type": "name_id",
+        "name": "NAMEID",
+        "name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:transient",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-LIST:1",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-list",
+        "app_label": "AWS Role list",
+        "app_name": "template_saml_2_0",
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/Role",
+        "claim_type": "attribute",
+        "displayname": "AWS Role list:https://aws.amazon.com/SAML/Attributes/Role",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "isMemberOfGroupName(\"Admins\") ? {\"arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example\",\"arn:aws:iam::000000000000:role/Audit,arn:aws:iam::000000000000:saml-provider/Example\"} : {},isMemberOfGroup(\"00g-ops\") ? {\"arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example\"} : {}",
+        "id": "okta:saml:claim-mapping:0oa-role-list:1",
+        "mapping_origin": "attribute_statement",
+        "mapping_type": "attribute",
+        "name": "HTTPS://AWS.AMAZON.COM/SAML/ATTRIBUTES/ROLE",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+        "name_format_was_omitted": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "isMemberOfGroupName(\"Admins\") ? {\"arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example\",\"arn:aws:iam::000000000000:role/Audit,arn:aws:iam::000000000000:saml-provider/Example\"} : {},isMemberOfGroup(\"00g-ops\") ? {\"arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example\"} : {}",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:0",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "claim_name": "NameID",
+        "claim_type": "name_id",
+        "displayname": "AWS Role string:NameID",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.login",
+        "format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+        "format_was_omitted": false,
+        "id": "okta:saml:claim-mapping:0oa-role-string:0",
+        "mapping_origin": "subject_name_id",
+        "mapping_type": "name_id",
+        "name": "NAMEID",
+        "name_id_format": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:1",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/Role",
+        "claim_type": "attribute",
+        "displayname": "AWS Role string:https://aws.amazon.com/SAML/Attributes/Role",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "isMemberOfGroupName(\"Admins\") ? \"arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example\" : null,isMemberOfGroup(\"00g-ops\") ? \"arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example\" : null",
+        "id": "okta:saml:claim-mapping:0oa-role-string:1",
+        "mapping_origin": "attribute_statement",
+        "mapping_type": "attribute",
+        "name": "HTTPS://AWS.AMAZON.COM/SAML/ATTRIBUTES/ROLE",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+        "name_format_was_omitted": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "isMemberOfGroupName(\"Admins\") ? \"arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example\" : null,isMemberOfGroup(\"00g-ops\") ? \"arn:aws:iam::000000000000:role/Ops,arn:aws:iam::000000000000:saml-provider/Example\" : null",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:2",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "claim_type": "attribute",
+        "displayname": "AWS Role string:https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.login",
+        "id": "okta:saml:claim-mapping:0oa-role-string:2",
+        "mapping_origin": "attribute_statement",
+        "mapping_type": "attribute",
+        "name": "HTTPS://AWS.AMAZON.COM/SAML/ATTRIBUTES/ROLESESSIONNAME",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+        "name_format_was_omitted": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.login",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:CLAIM-MAPPING:0OA-ROLE-STRING:3",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "claim_name": "urn:example:department",
+        "claim_type": "attribute",
+        "displayname": "AWS Role string:urn:example:department",
+        "environmentid": "00O-PREVIEW1",
+        "expression": "user.department",
+        "id": "okta:saml:claim-mapping:0oa-role-string:3",
+        "mapping_origin": "attribute_statement",
+        "mapping_type": "attribute",
+        "name": "URN:EXAMPLE:DEPARTMENT",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:uri",
+        "name_format_was_omitted": false,
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_property": "user.department",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-ASANA",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-asana",
+        "app_label": "Asana",
+        "app_name": "asana",
+        "displayname": "urn:example:okta:asana",
+        "entity_id": "urn:example:okta:asana",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-asana",
+        "name": "URN:EXAMPLE:OKTA:ASANA",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-AWS-CATALOG",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-aws-catalog",
+        "app_label": "AWS Account Federation",
+        "app_name": "amazon_aws",
+        "displayname": "urn:example:okta:aws-catalog",
+        "entity_id": "urn:example:okta:aws-catalog",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-aws-catalog",
+        "name": "URN:EXAMPLE:OKTA:AWS-CATALOG",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-GITHUB-EMU",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-github-emu",
+        "app_label": "GitHub Enterprise Managed Users",
+        "app_name": "githubenterprisemanageduser",
+        "displayname": "urn:example:okta:github-emu",
+        "entity_id": "urn:example:okta:github-emu",
+        "environmentid": "00O-PREVIEW2",
+        "id": "okta:saml:issuer:0oa-github-emu",
+        "name": "URN:EXAMPLE:OKTA:GITHUB-EMU",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-GITHUB-ORG",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-github-org",
+        "app_label": "GitHub organization",
+        "app_name": "githubcloud",
+        "displayname": "urn:example:okta:github-org",
+        "entity_id": "urn:example:okta:github-org",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-github-org",
+        "name": "URN:EXAMPLE:OKTA:GITHUB-ORG",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-GLOBALPROTECT",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-globalprotect",
+        "app_label": "GlobalProtect",
+        "app_name": "panw_globalprotect",
+        "displayname": "urn:example:okta:globalprotect",
+        "entity_id": "urn:example:okta:globalprotect",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-globalprotect",
+        "name": "URN:EXAMPLE:OKTA:GLOBALPROTECT",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-JAMF",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-jamf",
+        "app_label": "Jamf Pro",
+        "app_name": "jamfsoftwareserver",
+        "displayname": "urn:example:okta:jamf",
+        "entity_id": "urn:example:okta:jamf",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-jamf",
+        "name": "URN:EXAMPLE:OKTA:JAMF",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-MIRO-CUSTOM",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-miro-custom",
+        "app_label": "Miro custom",
+        "app_name": "realtime_board",
+        "displayname": "urn:example:okta:miro-custom",
+        "entity_id": "urn:example:okta:miro-custom",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-miro-custom",
+        "name": "URN:EXAMPLE:OKTA:MIRO-CUSTOM",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-MIRO-DEFAULT",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-miro-default",
+        "app_label": "Miro default",
+        "app_name": "realtime_board",
+        "displayname": "urn:example:okta:miro-default",
+        "entity_id": "urn:example:okta:miro-default",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-miro-default",
+        "name": "URN:EXAMPLE:OKTA:MIRO-DEFAULT",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-ORG2ORG-SAML",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-org2org-saml",
+        "app_label": "Org2Org SAML",
+        "app_name": "okta_org2org",
+        "displayname": "urn:example:okta:org2org",
+        "entity_id": "urn:example:okta:org2org",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-org2org-saml",
+        "name": "URN:EXAMPLE:OKTA:ORG2ORG",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-ROLE-FIXED",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-fixed",
+        "app_label": "AWS Role fixed",
+        "app_name": "template_saml_2_0",
+        "displayname": "urn:example:okta:role-fixed",
+        "entity_id": "urn:example:okta:role-fixed",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-role-fixed",
+        "name": "URN:EXAMPLE:OKTA:ROLE-FIXED",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-ROLE-LIST",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-list",
+        "app_label": "AWS Role list",
+        "app_name": "template_saml_2_0",
+        "displayname": "urn:example:okta:role-list",
+        "entity_id": "urn:example:okta:role-list",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-role-list",
+        "name": "URN:EXAMPLE:OKTA:ROLE-LIST",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-ROLE-STRING",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "displayname": "urn:example:okta:role-string",
+        "entity_id": "urn:example:okta:role-string",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-role-string",
+        "name": "URN:EXAMPLE:OKTA:ROLE-STRING",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-SLACK",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-slack",
+        "app_label": "Slack",
+        "app_name": "slack",
+        "displayname": "urn:example:okta:slack",
+        "entity_id": "urn:example:okta:slack",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-slack",
+        "name": "URN:EXAMPLE:OKTA:SLACK",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:ISSUER:0OA-ZOOM",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-zoom",
+        "app_label": "Zoom",
+        "app_name": "zoomus",
+        "displayname": "urn:example:okta:zoom",
+        "entity_id": "urn:example:okta:zoom",
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:issuer:0oa-zoom",
+        "name": "URN:EXAMPLE:OKTA:ZOOM",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_Application",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-ASANA",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-asana",
+        "app_label": "Asana",
+        "app_name": "asana",
+        "app_status": "ACTIVE",
+        "displayname": "Asana",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-asana",
+        "issuer_resolution_diagnostics": [],
+        "name": "ASANA",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-AWS-CATALOG",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-aws-catalog",
+        "app_label": "AWS Account Federation",
+        "app_name": "amazon_aws",
+        "app_status": "ACTIVE",
+        "displayname": "AWS Account Federation",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-aws-catalog",
+        "issuer_resolution_diagnostics": [],
+        "name": "AMAZON_AWS",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-GITHUB-EMU",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-github-emu",
+        "app_label": "GitHub Enterprise Managed Users",
+        "app_name": "githubenterprisemanageduser",
+        "app_status": "ACTIVE",
+        "displayname": "GitHub Enterprise Managed Users",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW2",
+        "id": "okta:saml:provider:0oa-github-emu",
+        "issuer_resolution_diagnostics": [],
+        "name": "GITHUBENTERPRISEMANAGEDUSER",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-GITHUB-ORG",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-github-org",
+        "app_label": "GitHub organization",
+        "app_name": "githubcloud",
+        "app_status": "ACTIVE",
+        "displayname": "GitHub organization",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-github-org",
+        "issuer_resolution_diagnostics": [],
+        "name": "GITHUBCLOUD",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-GLOBALPROTECT",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-globalprotect",
+        "app_label": "GlobalProtect",
+        "app_name": "panw_globalprotect",
+        "app_status": "ACTIVE",
+        "displayname": "GlobalProtect",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-globalprotect",
+        "issuer_resolution_diagnostics": [],
+        "name": "PANW_GLOBALPROTECT",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-JAMF",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-jamf",
+        "app_label": "Jamf Pro",
+        "app_name": "jamfsoftwareserver",
+        "app_status": "ACTIVE",
+        "displayname": "Jamf Pro",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-jamf",
+        "issuer_resolution_diagnostics": [],
+        "name": "JAMFSOFTWARESERVER",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-MIRO-CUSTOM",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-miro-custom",
+        "app_label": "Miro custom",
+        "app_name": "realtime_board",
+        "app_status": "ACTIVE",
+        "displayname": "Miro custom",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-miro-custom",
+        "issuer_resolution_diagnostics": [],
+        "name": "REALTIME_BOARD",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-MIRO-DEFAULT",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-miro-default",
+        "app_label": "Miro default",
+        "app_name": "realtime_board",
+        "app_status": "ACTIVE",
+        "displayname": "Miro default",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-miro-default",
+        "issuer_resolution_diagnostics": [],
+        "name": "REALTIME_BOARD",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-ORG2ORG-SAML",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-org2org-saml",
+        "app_label": "Org2Org SAML",
+        "app_name": "okta_org2org",
+        "app_status": "ACTIVE",
+        "displayname": "Org2Org SAML",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-org2org-saml",
+        "issuer_resolution_diagnostics": [
+          "configured_issuer_superseded_by_metadata"
+        ],
+        "name": "OKTA_ORG2ORG",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-ROLE-FIXED",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-fixed",
+        "app_label": "AWS Role fixed",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "displayname": "AWS Role fixed",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-role-fixed",
+        "issuer_resolution_diagnostics": [],
+        "name": "TEMPLATE_SAML_2_0",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-ROLE-LIST",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-list",
+        "app_label": "AWS Role list",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "displayname": "AWS Role list",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-role-list",
+        "issuer_resolution_diagnostics": [],
+        "name": "TEMPLATE_SAML_2_0",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-ROLE-STRING",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-role-string",
+        "app_label": "AWS Role string",
+        "app_name": "template_saml_2_0",
+        "app_status": "ACTIVE",
+        "displayname": "AWS Role string",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-role-string",
+        "issuer_resolution_diagnostics": [],
+        "name": "TEMPLATE_SAML_2_0",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-SLACK",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-slack",
+        "app_label": "Slack",
+        "app_name": "slack",
+        "app_status": "ACTIVE",
+        "displayname": "Slack",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-slack",
+        "issuer_resolution_diagnostics": [],
+        "name": "SLACK",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:PROVIDER:0OA-ZOOM",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "app_id": "0oa-zoom",
+        "app_label": "Zoom",
+        "app_name": "zoomus",
+        "app_status": "ACTIVE",
+        "displayname": "Zoom",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW1",
+        "id": "okta:saml:provider:0oa-zoom",
+        "issuer_resolution_diagnostics": [],
+        "name": "ZOOMUS",
+        "route_diagnostics": [],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:SERVICE-PROVIDER:0OA-INBOUND",
+      "kinds": [
+        "SAML_ServiceProvider",
+        "SAML"
+      ],
+      "properties": {
+        "account_resolution_diagnostics": [],
+        "displayname": "Inbound Org2Org",
+        "enabled": true,
+        "environmentid": "00O-PREVIEW2",
+        "id": "okta:saml:service-provider:0oa-inbound",
+        "idp_id": "0oa-inbound",
+        "idp_name": "Inbound Org2Org",
+        "idp_status": "ACTIVE",
+        "idp_type": "SAML2",
+        "name": "INBOUND ORG2ORG",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "sp_entity_id": "urn:example:okta:inbound-sp",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:SP-ACS:0OA-INBOUND:0",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_source_field": "metadata.SPSSODescriptor.AssertionConsumerService.Location",
+        "acs_url": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+        "app_id": "0oa-inbound",
+        "app_label": "Inbound Org2Org",
+        "app_name": "Inbound Org2Org",
+        "binding": "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST",
+        "displayname": "https://preview2.baseline.example.test/sso/saml2/0oa-inbound",
+        "environmentid": "00O-PREVIEW2",
+        "extraction_mode": "explicit_metadata",
+        "id": "okta:saml:sp-acs:0oa-inbound:0",
+        "index": 0,
+        "is_default": true,
+        "name": "HTTPS://PREVIEW2.BASELINE.EXAMPLE.TEST/SSO/SAML2/0OA-INBOUND",
+        "provider_family": "okta",
+        "route_conflicts": [],
+        "route_source": "identity_provider_metadata",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_object_kind": "Okta_IdentityProvider",
+        "source_technology": "okta",
+        "sp_entity_id": "urn:example:okta:inbound-sp",
+        "sp_entity_source_field": "metadata.EntityDescriptor.entityID",
+        "target_product_family": "generic_saml",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    },
+    {
+      "id": "OKTA:SAML:TRUSTED-ISSUER:57AB901172D523CA31E6D5FCF0B9DE64666173463FC3C92124400880B77DFB47",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "displayname": "urn:example:okta:org2org",
+        "entity_id": "urn:example:okta:org2org",
+        "environmentid": "00O-PREVIEW2",
+        "id": "okta:saml:trusted-issuer:57ab901172d523ca31e6d5fcf0b9de64666173463fc3c92124400880b77dfb47",
+        "name": "URN:EXAMPLE:OKTA:ORG2ORG",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "tenant": "00o-preview2",
+        "tenant_domain": "preview2.baseline.example.test"
+      }
+    }
+  ]
+}
