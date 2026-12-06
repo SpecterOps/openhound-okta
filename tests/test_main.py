@@ -1,6 +1,11 @@
+import duckdb
 import pytest
 
+from openhound.core.convert import Converter
+
 from openhound_okta import main
+from openhound_okta import source as okta_source
+from openhound_okta.models.saml import log_inbound_warning
 
 
 @pytest.mark.parametrize(
@@ -100,3 +105,48 @@ def test_saml_group_eligibility_mode_rejects_unknown_config(monkeypatch):
 
     with pytest.raises(ValueError, match="expanded or shadow"):
         main._saml_group_eligibility_mode_from_config()
+
+
+def test_saved_external_id_alias_honors_explicit_null():
+    row = {"external_id": "cached-id", "externalId": None}
+    assert main._saved_link_alias(row) == {"external_id": None}
+    assert row["external_id"] == "cached-id"
+
+
+def test_convert_summarizes_each_run_and_preserves_failures(
+    monkeypatch, tmp_path, caplog
+):
+    lookup_file = tmp_path / "lookup.duckdb"
+    duckdb.connect(str(lookup_file)).close()
+    monkeypatch.setattr(main, "_tenant_domain_from_config", lambda: "example.test")
+    monkeypatch.setattr(
+        main, "_saml_group_eligibility_mode_from_config", lambda: "expanded"
+    )
+    monkeypatch.setattr(okta_source, "source", lambda: object())
+    attempts = 0
+
+    def converter_run(self, source_object, graph_resources, extra_context):
+        nonlocal attempts
+        attempts += 1
+        kind = "blank_issuer" if attempts == 1 else "missing_identity_provider_policy"
+        log_inbound_warning(self.lookup, kind, "0oa-native", "a fact was omitted")
+        if attempts == 2:
+            raise ValueError("conversion stopped")
+        return "converted"
+
+    monkeypatch.setattr(Converter, "run", converter_run)
+    assert (
+        main.app.converter(tmp_path, tmp_path, lookup_file=lookup_file) == "converted"
+    )
+    with pytest.raises(ValueError, match="conversion stopped"):
+        main.app.converter(tmp_path, tmp_path, lookup_file=lookup_file)
+
+    summaries = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("Inbound SAML warning summary:")
+    ]
+    assert summaries == [
+        "Inbound SAML warning summary: {'blank_issuer': 1}",
+        "Inbound SAML warning summary: {'missing_identity_provider_policy': 1}",
+    ]

@@ -405,22 +405,153 @@ def saml_inbound_evidence(con: duckdb.DuckDBPyConnection, schema: str = "okta") 
             return "SELECT NULL::JSON AS j WHERE FALSE"
         return f"SELECT DISTINCT to_json(t) AS j FROM {schema}.{name} t"
 
+    provider_fields = ("name", "idp_type", "idp_status", "entity_id", "enabled")
+    agreement = ",\n                   ".join(
+        f"CASE WHEN count(DISTINCT struct_pack(value := {name})) = 1 "
+        f"THEN min({name}) END AS {name}"
+        for name in provider_fields
+    )
+    disagreements = ", ".join(
+        f"CASE WHEN count(DISTINCT struct_pack(value := {name})) > 1 THEN '{name}' END"
+        for name in provider_fields
+    )
     con.execute(f"""
         CREATE OR REPLACE TABLE {schema}.saml_inbound_evidence AS
-        WITH providers AS ({rows("saml_service_providers")}),
+        WITH saved_providers AS ({rows("saml_service_providers")}),
+             providers AS (
+                 SELECT j->>'idp_id' AS idp_id,
+                        j->>'idp_name' AS name,
+                        j->>'idp_type' AS idp_type,
+                        j->>'idp_status' AS idp_status,
+                        j->>'sp_entity_id' AS entity_id,
+                        (j->'enabled')::BOOLEAN AS enabled,
+                        j->>'issuer_id' AS issuer_id,
+                        j->>'account_resolution_rule_id' AS rule_id,
+                        j->>'account_resolution_field_id' AS field_id,
+                        list_sort(list_distinct(coalesce((j->'acs_ids')::VARCHAR[], []))) AS route_ids,
+                        coalesce((j->'account_resolution_diagnostics')::VARCHAR[], []) AS diagnostics
+                 FROM saved_providers
+             ),
+             metadata AS (
+                 SELECT idp_id, {agreement},
+                        list_filter([{disagreements}], name -> name IS NOT NULL) AS conflicts,
+                        bool_or(issuer_id IS NOT NULL) AS issuer_expected,
+                        bool_or(rule_id IS NOT NULL) AS rule_expected,
+                        list(DISTINCT route_ids) AS route_id_lists,
+                        list_sort(list_distinct(flatten(list(diagnostics)))) AS diagnostics
+                 FROM providers
+                 GROUP BY idp_id
+             ),
              issuers AS ({rows("saml_trusted_issuers")}),
              rules AS ({rows("saml_account_resolution_rules")}),
-             routes AS ({rows("saml_sp_assertion_consumer_services")})
-        SELECT p.j->>'idp_id' AS idp_id,
+             fields AS ({rows("saml_account_resolution_fields")}),
+             routes AS ({rows("saml_sp_assertion_consumer_services")}),
+             facts AS (
+        SELECT p.idp_id,
                i.j->>'entity_id' AS issuer_entity_id,
                r.j->>'expression' AS rule_expression,
-               list(DISTINCT a.j) FILTER (WHERE a.j IS NOT NULL) AS routes
+               list(DISTINCT a.j) FILTER (WHERE a.j IS NOT NULL) AS routes,
+               bool_and((f.j->>'idp_id') IS NOT DISTINCT FROM p.idp_id
+                 AND (f.j->>'account_field_name') IS NOT DISTINCT FROM 'login'
+                 AND (p.field_id IS NULL
+                      OR (r.j->>'field_id') IS NULL
+                      OR p.field_id = (r.j->>'field_id')))
+                 AS rule_field_proven
         FROM providers p
-        LEFT JOIN issuers i ON (p.j->>'issuer_id') = (i.j->>'id')
-        LEFT JOIN rules r ON (p.j->>'account_resolution_rule_id') = (r.j->>'id')
-        LEFT JOIN routes a ON (p.j->>'idp_id') = (a.j->>'app_id')
+        LEFT JOIN issuers i ON p.issuer_id = (i.j->>'id')
+        LEFT JOIN rules r ON p.rule_id = (r.j->>'id')
+        LEFT JOIN fields f ON coalesce(p.field_id, r.j->>'field_id') = (f.j->>'id')
+        LEFT JOIN routes a ON p.idp_id = (a.j->>'app_id')
         GROUP BY 1, 2, 3
+             )
+        SELECT facts.*, metadata.* EXCLUDE (idp_id)
+        FROM facts JOIN metadata USING (idp_id)
     """)
+
+
+def saml_inbound_accounts(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
+    """Group account evidence without choosing between disagreeing records."""
+    # Match the collector's existing str.strip() semantics before comparing
+    # values. Otherwise formatting alone could invalidate an established link.
+    whitespace = " \t\n\r\v\f\x1c\x1d\x1e\x1f\x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE {schema}.saml_inbound_users AS
+        WITH evidence AS (
+            SELECT id, nullif(trim(status, ws), '') AS status,
+                   nullif(trim(json_extract_string(profile, '$.login'), ws), '') AS login
+            FROM {schema}.users
+            CROSS JOIN (SELECT ? AS ws)
+        )
+        SELECT id,
+               CASE WHEN count(DISTINCT struct_pack(value := status)) = 1 THEN min(status) END AS status,
+               CASE WHEN count(DISTINCT struct_pack(value := login)) = 1 THEN min(login) END AS login,
+               count(DISTINCT struct_pack(value := login)) > 1 AS login_conflicts,
+               count(DISTINCT struct_pack(value := status)) > 1 AS status_conflicts
+        FROM evidence
+        GROUP BY id
+    """,
+        [whitespace],
+    )
+
+    has_links = (
+        con.execute(
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = ? AND table_name = 'identity_provider_users'",
+            [schema],
+        ).fetchone()
+        is not None
+    )
+    # Saved captures can omit tables and optional columns. Read known fields
+    # from the row JSON so missing fields stay NULL and load metadata is ignored.
+    links = (
+        f"SELECT to_json(t) AS j FROM {schema}.identity_provider_users t"
+        if has_links
+        else "SELECT NULL::JSON AS j WHERE FALSE"
+    )
+    agreed_fields = (
+        "idp_url",
+        "subject_template",
+        "email",
+        "subject_name_id",
+        "subject_name_qualifier",
+        "ms_object_identifier",
+    )
+    consensus = ",\n               ".join(
+        f"CASE WHEN count(DISTINCT struct_pack(value := {name})) = 1 THEN min({name}) END AS {name}"
+        for name in agreed_fields
+    )
+    conflicts = ", ".join(
+        f"CASE WHEN count(DISTINCT struct_pack(value := {name})) > 1 THEN '{name}' END"
+        for name in agreed_fields
+    )
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE {schema}.saml_inbound_links AS
+        WITH raw_links AS ({links}), evidence AS (
+            SELECT j->>'idp_id' AS idp_id, j->>'id' AS id,
+                   nullif(trim(j->>'external_id', ws), '') AS external_id,
+                   nullif(trim(j->>'idp_url', ws), '') AS idp_url,
+                   nullif(trim(j->>'idp_subject_user_name_template', ws), '') AS subject_template,
+                   nullif(trim(j->>'$.profile.email', ws), '') AS email,
+                   nullif(trim(coalesce(j->>'$.profile.subjectNameId', j->>'$.profile.subject_name_id'), ws), '') AS subject_name_id,
+                   nullif(trim(coalesce(j->>'$.profile.subjectNameQualifier', j->>'$.profile.subject_name_qualifier'), ws), '') AS subject_name_qualifier,
+                   nullif(trim(coalesce(j->>'$.profile.msObjectIdentifier', j->>'$.profile.ms_object_identifier'), ws), '') AS ms_object_identifier,
+                   coalesce((j->>'idp_type') = 'SAML2' AND (j->>'idp_protocol_type') = 'SAML2', false)
+                     AND ((j->>'idp_status') IS NULL OR (j->>'idp_status') = 'ACTIVE') AS supports_direct
+            FROM raw_links
+            CROSS JOIN (SELECT ? AS ws)
+        )
+        SELECT idp_id, id,
+               bool_and(supports_direct) AS supports_direct,
+               min(external_id) AS first_external_id, max(external_id) AS last_external_id,
+               count(DISTINCT external_id) AS external_value_count,
+               count(DISTINCT struct_pack(value := external_id)) > 1 AS external_id_conflicts,
+               {consensus}, list_filter([{conflicts}], name -> name IS NOT NULL) AS conflicting_fields
+        FROM evidence
+        GROUP BY idp_id, id
+    """,
+        [whitespace],
+    )
 
 
 def transforms(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
@@ -432,3 +563,4 @@ def transforms(con: duckdb.DuckDBPyConnection, schema: str = "okta") -> None:
     non_admin_apps(con, schema)
     aws_role_sources(con, schema)
     saml_inbound_evidence(con, schema)
+    saml_inbound_accounts(con, schema)

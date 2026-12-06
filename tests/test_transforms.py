@@ -130,6 +130,8 @@ def test_transforms_creates_users_index_before_derived_work(monkeypatch) -> None
         "non_admin_groups",
         "non_admin_apps",
         "aws_role_sources",
+        "saml_inbound_evidence",
+        "saml_inbound_accounts",
         "ensure_users_id_index",
     ):
         monkeypatch.setattr(
@@ -148,4 +150,6 @@ def test_transforms_creates_users_index_before_derived_work(monkeypatch) -> None
         "non_admin_groups",
         "non_admin_apps",
         "aws_role_sources",
+        "saml_inbound_evidence",
+        "saml_inbound_accounts",
     ]

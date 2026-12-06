@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 from collections import defaultdict
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -188,6 +189,12 @@ def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
     graph: RowsByTable = {"nodes": [], "edges": []}
     for tenant, rows in tenants.items():
         output = _convert_tenant(tmp_path / tenant, tenant, rows, mode)
+        log = (tmp_path / tenant / "logs" / "openhound.log").read_text(encoding="utf-8")
+        summaries = [
+            line for line in log.splitlines() if "Inbound SAML warning summary:" in line
+        ]
+        assert len(summaries) == 1
+        assert summaries[0].endswith("Inbound SAML warning summary: {}")
         for kind in graph:
             graph[kind].extend(output[kind])
 
@@ -210,10 +217,72 @@ def test_blank_inbound_issuer_is_withheld_in_whole_convert(tmp_path: Path) -> No
     tenants = json.loads((BASELINE_DIR / "input.json").read_text(encoding="utf-8"))
     tenant = "preview2.baseline.example.test"
     rows = tenants[tenant]
+    unsupported_provider = deepcopy(rows["identity_providers"][0])
+    unsupported_provider["id"] = "0oa-unsupported"
+    unsupported_provider["policy"]["subject"]["userNameTemplate"]["template"] = (
+        "fixture-assertion-value-must-not-be-logged"
+    )
+    rows["identity_providers"].append(unsupported_provider)
     rows["identity_providers"][0]["protocol"]["credentials"]["trust"]["issuer"] = "   "
 
     graph = _convert_tenant(tmp_path / tenant, tenant, rows, "expanded")
+    _assert_inbound_conformant(graph)
 
     assert any("SAML_ServiceProvider" in node["kinds"] for node in graph["nodes"])
-    assert not any(edge["kind"] == "SAML_TrustsIssuer" for edge in graph["edges"])
+    providers = {
+        node["properties"]["native_object_id"]: node["id"]
+        for node in graph["nodes"]
+        if "SAML_ServiceProvider" in node["kinds"]
+    }
+    trusts = [edge for edge in graph["edges"] if edge["kind"] == "SAML_TrustsIssuer"]
+    assert [edge["start"]["value"] for edge in trusts] == [providers["0oa-unsupported"]]
     assert any(edge["kind"] == "SAML_HasAccount" for edge in graph["edges"])
+    log = (tmp_path / tenant / "logs" / "openhound.log").read_text(encoding="utf-8")
+    assert (
+        "issuer_omitted_blank_value for 0oa-inbound: issuer trust edge was omitted"
+        in log
+    )
+    assert (
+        "policy_subject_user_name_template_is_unsupported for 0oa-unsupported: "
+        "account resolution rule was omitted"
+    ) in log
+    summaries = [
+        line for line in log.splitlines() if "Inbound SAML warning summary:" in line
+    ]
+    assert len(summaries) == 1
+    assert summaries[0].endswith(
+        "Inbound SAML warning summary: {'issuer_omitted_blank_value': 1, "
+        "'policy_subject_user_name_template_is_unsupported': 1}"
+    )
+    assert "fixture-assertion-value-must-not-be-logged" not in log
+
+
+def test_saved_external_id_alias_is_resolved_before_dlt_normalization(
+    tmp_path: Path,
+) -> None:
+    """An explicit camel-case value must survive the real preprocessing entry point."""
+    tenants = json.loads((BASELINE_DIR / "input.json").read_text(encoding="utf-8"))
+    tenant = "preview2.baseline.example.test"
+    rows = tenants[tenant]
+    links = rows["identity_provider_users"]
+    original = links[0]
+    links.append({**original, "externalId": "uncertain-external-id"})
+
+    graph = _convert_tenant(tmp_path / tenant, tenant, rows, "expanded")
+    _assert_inbound_conformant(graph)
+    accounts = [
+        edge["properties"]
+        for edge in graph["edges"]
+        if edge["kind"] == "SAML_HasAccount"
+        and edge["end"]["value"] == original["id"].upper()
+    ]
+    assert len(accounts) == 1
+    account = accounts[0]
+    assert account["direct_binding"] is False
+    assert account["incomplete_match_value_fields"] == ["scoped_exact_match_values"]
+    assert account["okta_incomplete_reason"] == "conflicting_account_records"
+    assert account["match_values"] == account["email_match_values"]
+    assert original["external_id"] not in account["match_values"]
+    log = (tmp_path / tenant / "logs" / "openhound.log").read_text(encoding="utf-8")
+    assert "conflicting_account_records for 00u-target: externalId" in log
+    assert "uncertain-external-id" not in log

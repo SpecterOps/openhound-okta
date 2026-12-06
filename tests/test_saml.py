@@ -8,7 +8,15 @@ from typing import Any
 import duckdb
 import pytest
 
-from openhound_okta.lookup import USER_SAML_CONTEXT_CACHE_MAXSIZE, OktaLookup
+from openhound_okta.lookup import (
+    USER_SAML_CONTEXT_CACHE_MAXSIZE,
+    InboundLinkProfile,
+    InboundSamlAccount,
+    InboundSamlEvidence,
+    InboundSamlLink,
+    InboundSamlProvider,
+    OktaLookup,
+)
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
 from openhound_okta.main import app as openhound_app
@@ -46,8 +54,7 @@ from openhound_okta.models.saml import (
 )
 from openhound_saml_producer import NODE_DEFS
 from openhound_saml_producer.contract import NodeKind
-from openhound_saml_producer.errors import FactError
-from openhound_saml_producer.identity import shared_issuer_id
+from openhound_saml_producer.identity import shared_acs_id, shared_issuer_id
 from openhound_okta.saml_aws_account_federation import (
     AwsFederationSettings,
     AwsRoleSources,
@@ -61,6 +68,7 @@ from openhound_okta.saml_aws_account_federation import (
 from openhound_okta.transforms import (
     aws_role_sources,
     group_filter_matches,
+    saml_inbound_accounts,
     saml_inbound_evidence,
 )
 from openhound_okta.saml_eligibility import SAML_V0_4_CONTRACT_VERSION
@@ -257,17 +265,18 @@ class _SamlLookup:
         status: str | None = None,
         source_profile: dict | None = None,
         claim_mappings: tuple[dict, ...] = (),
-        directly_linked_accounts: frozenset[str] = frozenset(),
     ):
         self.accounts = accounts
         self.status = status
         self.source_profile = source_profile
         self.claim_mappings = claim_mappings
-        self.directly_linked_accounts = directly_linked_accounts
         self.user_saml_context_calls = 0
         self.user_status_calls = 0
         self.user_profile_calls = 0
         self.inbound_evidence = {}
+
+    def include_inbound_provider(self, idp_id: str) -> bool:
+        return True
 
     def org_id(self) -> str:
         return "00o_example"
@@ -275,21 +284,38 @@ class _SamlLookup:
     def add_inbound_idp(self, idp: IdentityProvider) -> None:
         issuer = saml_trusted_issuer_row(idp, TEST_TENANT_DOMAIN)
         rule = saml_account_resolution_rule_row(idp)
-        self.inbound_evidence[idp.id] = (
+        row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
+        assert row is not None
+        self.inbound_evidence[idp.id] = InboundSamlEvidence(
             issuer["entity_id"] if issuer else None,
             rule["expression"] if rule else None,
             tuple(json.dumps(route) for route in saml_sp_acs_rows(idp)),
+            rule_field_proven=rule is not None,
+            provider=InboundSamlProvider(
+                name=row["idp_name"],
+                idp_type=row["idp_type"],
+                idp_status=row["idp_status"],
+                entity_id=row["sp_entity_id"],
+                enabled=row["enabled"],
+                issuer_expected=bool(row["issuer_id"]),
+                rule_expected=bool(row["account_resolution_rule_id"]),
+                route_ids=frozenset(row["acs_ids"]),
+                diagnostics=tuple(row["account_resolution_diagnostics"]),
+            ),
         )
 
     def inbound_saml_evidence(self, idp_id: str):
         return self.inbound_evidence[idp_id]
 
-    def iter_user_saml_accounts(self):
-        yield from self.accounts
-
-    def directly_linked_saml_account_ids(self, idp_id: str) -> frozenset[str]:
-        assert idp_id == "0oa_idp"
-        return self.directly_linked_accounts
+    def iter_user_saml_accounts(self, idp_id: str, *, include_rule_accounts: bool):
+        for values in self.accounts:
+            account = (
+                values
+                if isinstance(values, InboundSamlAccount)
+                else InboundSamlAccount(*values)
+            )
+            if include_rule_accounts or account.has_native_link:
+                yield account
 
     def user_status(self, user_id: str) -> str | None:
         assert user_id in {"00u_okta_user", "00u_saml_user"}
@@ -318,6 +344,30 @@ def _inbound_provider(idp: IdentityProvider, lookup: _SamlLookup | None = None):
     asset._lookup = lookup or _SamlLookup()
     asset._lookup.add_inbound_idp(idp)
     return asset
+
+
+def _account_from_link(
+    user: IDPUser,
+    status: str | None = "ACTIVE",
+    login: str | None = None,
+) -> InboundSamlAccount:
+    profile = user.profile
+    assert profile is not None
+    link = InboundSamlLink(
+        user.external_id,
+        user.external_id,
+        int(user.external_id is not None),
+        False,
+        user.idp_url,
+        user.idp_subject_user_name_template,
+        InboundLinkProfile(
+            profile.email,
+            profile.subject_name_id,
+            profile.subject_name_qualifier,
+            profile.ms_object_identifier,
+        ),
+    )
+    return InboundSamlAccount(user.id, status, login, link=link, has_native_link=True)
 
 
 def _claim_mapping(index: int, **overrides) -> dict:
@@ -366,11 +416,11 @@ def test_saved_inbound_rows_join_without_new_collection_fields() -> None:
     )
 
     saml_inbound_evidence(connection)
-    issuer, expression, routes = OktaLookup(connection).inbound_saml_evidence("idp")
+    evidence = OktaLookup(connection).inbound_saml_evidence("idp")
 
-    assert issuer == "urn:issuer"
-    assert expression == "old expression"
-    assert json.loads(routes[0])["id"] == "route"
+    assert evidence.issuer == "urn:issuer"
+    assert evidence.rule_expression == "old expression"
+    assert json.loads(evidence.routes[0])["id"] == "route"
 
 
 def test_saml_lookup_reads_source_profile_and_ordered_claim_mappings() -> None:
@@ -435,9 +485,6 @@ def test_saml_lookup_reads_source_profile_and_ordered_claim_mappings() -> None:
     assert lookup.user_saml_context("00u_saml_user") == (
         "ACTIVE",
         {"login": "Alice.Login", "custom": "C-1"},
-    )
-    assert lookup.directly_linked_saml_account_ids("0oa_idp") == frozenset(
-        {"00u_direct_a", "00u_direct_b"}
     )
     assert [row["id"] for row in lookup.saml_claim_mappings("0oa_saml")] == [
         "okta:saml:claim-mapping:0oa_saml:2",
@@ -643,11 +690,14 @@ def test_saml_account_iterators_keep_independent_results_across_fetch_batches() 
             for index in range(1501)
         ],
     )
+    saml_inbound_accounts(connection)
     lookup = OktaLookup(connection)
 
-    first_accounts = lookup.iter_user_saml_accounts()
+    first_accounts = lookup.iter_user_saml_accounts("idp", include_rule_accounts=True)
     first_batch = list(islice(first_accounts, 1000))
-    second_accounts = list(lookup.iter_user_saml_accounts())
+    second_accounts = list(
+        lookup.iter_user_saml_accounts("idp", include_rule_accounts=True)
+    )
     first_remainder = list(first_accounts)
 
     assert len(first_batch) == 1000
@@ -655,6 +705,184 @@ def test_saml_account_iterators_keep_independent_results_across_fetch_batches() 
     assert len(second_accounts) == 1501
     assert first_batch[0][0] == second_accounts[0][0] == "00u0000"
     assert first_remainder[-1][0] == second_accounts[-1][0] == "00u1500"
+
+
+def test_inbound_rule_accounts_emit_one_edge_set_for_identical_evidence(caplog) -> None:
+    connection = duckdb.connect(":memory:")
+    connection.execute("CREATE SCHEMA okta")
+    connection.execute(
+        "CREATE TABLE okta.users (id VARCHAR, status VARCHAR, profile JSON)"
+    )
+    connection.executemany(
+        "INSERT INTO okta.users VALUES (?, ?, ?)",
+        [
+            ("00u_same", "ACTIVE", '{"login":"alice@example.test", "other":"a"}'),
+            ("00u_same", "ACTIVE", '{"login":" alice@example.test ", "other":"b"}'),
+            ("00u_other", "SUSPENDED", '{"login":"bob@example.test"}'),
+        ],
+    )
+    saml_inbound_accounts(connection)
+    lookup = _SamlLookup()
+    lookup.iter_user_saml_accounts = OktaLookup(connection).iter_user_saml_accounts
+    provider = _inbound_provider(
+        _identity_provider(policy=_automatic_username_policy()), lookup
+    )
+
+    edges = list(provider.edges)
+    accounts = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
+    values = [
+        edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
+    ]
+
+    assert [edge.end.value for edge in accounts] == ["00U_OTHER", "00U_SAME"]
+    assert [edge.start.value for edge in values] == ["00U_OTHER", "00U_SAME"]
+    assert [edge.properties.canonical_match_values for edge in values] == [
+        ["bob@example.test"],
+        ["alice@example.test"],
+    ]
+    connection.execute(
+        "INSERT INTO okta.users VALUES (?, ?, ?)",
+        ["00u_same", "ACTIVE", '{"login":"different@example.test"}'],
+    )
+    saml_inbound_accounts(connection)
+    conflicting = list(provider.edges)
+    account = next(
+        edge
+        for edge in conflicting
+        if edge.kind == ek.SAML_HAS_ACCOUNT and edge.end.value == "00U_SAME"
+    )
+    value = next(
+        edge
+        for edge in conflicting
+        if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
+        and edge.start.value == "00U_SAME"
+    )
+    assert account.properties.match_values == []
+    assert account.properties.okta_incomplete_reason == "conflicting_account_records"
+    assert account.properties.direct_binding is False
+    assert (
+        value.properties.match_values == value.properties.canonical_match_values == []
+    )
+    assert value.properties.incomplete is True
+
+    assert (
+        caplog.text.count("conflicting_account_records for 00u_same: profile.login")
+        == 1
+    )
+    assert "different@example.test" not in caplog.text
+
+
+def test_inbound_link_conflict_with_rule_login_conflict_keeps_one_marked_account(
+    caplog,
+):
+    connection = duckdb.connect(":memory:")
+    connection.execute("CREATE SCHEMA okta")
+    connection.execute(
+        "CREATE TABLE okta.users (id VARCHAR, status VARCHAR, profile JSON)"
+    )
+    connection.executemany(
+        "INSERT INTO okta.users VALUES (?, 'ACTIVE', ?)",
+        [
+            ("00u_conflict", '{"login":"alice@example.test"}'),
+            ("00u_conflict", '{"login":"withheld@example.test"}'),
+            ("00u_agreed", '{"login":"bob@example.test"}'),
+            ("00u_invalid", '{"login":"invalid@example.test"}'),
+        ],
+    )
+    connection.execute("""
+        CREATE TABLE okta.identity_provider_users (
+            id VARCHAR, idp_id VARCHAR, idp_type VARCHAR, idp_protocol_type VARCHAR,
+            external_id VARCHAR, idp_subject_user_name_template VARCHAR, profile JSON
+        )
+    """)
+    connection.executemany(
+        "INSERT INTO okta.identity_provider_users VALUES (?, '0oa_idp', 'SAML2', ?, ?, 'idpuser.email', ?)",
+        [
+            ("00u_conflict", "SAML2", "withheld-one", '{"email":"alice@example.test"}'),
+            ("00u_conflict", "SAML2", "withheld-two", '{"email":"alice@example.test"}'),
+            ("00u_agreed", "SAML2", "known-link", '{"email":"bob@example.test"}'),
+            ("00u_agreed", "SAML2", "known-link", '{"email":" bob@example.test "}'),
+            ("00u_invalid", None, "unsupported-link", "{}"),
+        ],
+    )
+    saml_inbound_accounts(connection)
+    lookup = _SamlLookup()
+    lookup.iter_user_saml_accounts = OktaLookup(connection).iter_user_saml_accounts
+    provider = _inbound_provider(
+        _identity_provider(policy=_automatic_username_policy()), lookup
+    )
+
+    edges = list(provider.edges)
+    accounts = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
+    assert [edge.end.value for edge in accounts] == ["00U_AGREED", "00U_CONFLICT"]
+    agreed, conflict = [edge.properties for edge in accounts]
+    assert agreed.direct_binding is True
+    assert agreed.scoped_exact_match_values == ["known-link"]
+    assert conflict.direct_binding is False
+    assert conflict.incomplete_match_value_fields == ["scoped_exact_match_values"]
+    assert conflict.okta_incomplete_reason == "conflicting_account_records"
+    assert (
+        conflict.email_match_values == conflict.match_values == ["alice@example.test"]
+    )
+    assert conflict.scoped_exact_match_values == []
+    values = {
+        edge.start.value: edge.properties
+        for edge in edges
+        if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
+    }
+    assert values["00U_CONFLICT"].incomplete is True
+    assert values["00U_CONFLICT"].match_values == []
+    assert values["00U_INVALID"].match_values == ["invalid@example.test"]
+    assert (
+        caplog.text.count(
+            "conflicting_account_records for 00u_conflict: profile.login, externalId"
+        )
+        == 1
+    )
+    assert "withheld" not in caplog.text
+
+
+def test_inbound_external_id_conflict_without_a_typed_family(caplog):
+    email = "known-email@example.test"
+    object_id = "10ce139c-c176-470e-98b7-a2467ed97576"
+    user = _idp_user(
+        profile={"email": email, "msObjectIdentifier": object_id},
+        idp_url="https://login.microsoftonline.com/example/saml2",
+        idp_subject_user_name_template="idpuser.email",
+    )
+    row = _account_from_link(user, login=email)
+    assert row.link is not None
+    link = row.link._replace(
+        external_id=object_id,
+        last_external_id=email,
+        external_value_count=2,
+        external_id_conflicts=True,
+    )
+    provider = _inbound_provider(
+        _identity_provider(policy=_automatic_username_policy()),
+        _SamlLookup(accounts=(row._replace(link=link),)),
+    )
+
+    edges = list(provider.edges)
+    account = next(
+        edge.properties for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT
+    )
+    assert account.match_values == account.email_match_values == []
+    assert (
+        account.entra_object_id_match_values
+        == account.incomplete_match_value_fields
+        == []
+    )
+    assert account.direct_binding is False
+    assert account.okta_incomplete_reason == "conflicting_account_records"
+    assert "externalId evidence and direct binding were omitted" in caplog.text
+    assert email not in caplog.text and object_id not in caplog.text
+    value = next(
+        edge.properties
+        for edge in edges
+        if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
+    )
+    assert value.match_values == [email]
 
 
 def test_saml_provider_is_emitted_when_route_metadata_is_partial():
@@ -2612,7 +2840,8 @@ def test_saml_has_account_uses_inbound_idp_subject_template():
         "external-user-id",
     ]
 
-    edges = list(idp_user.edges)
+    lookup = _SamlLookup(accounts=(_account_from_link(idp_user),))
+    edges = list(_inbound_provider(_identity_provider(), lookup).edges)
     account_edges = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
     assert len(account_edges) == 1
     assert (
@@ -2663,7 +2892,10 @@ def test_saml_has_account_types_entra_object_id_from_resolved_link(
         idp_subject_user_name_template="idpuser.email",
     )
 
-    account = next(edge for edge in idp_user.edges if edge.kind == ek.SAML_HAS_ACCOUNT)
+    provider = _inbound_provider(
+        _identity_provider(), _SamlLookup(accounts=(_account_from_link(idp_user),))
+    )
+    account = next(edge for edge in provider.edges if edge.kind == ek.SAML_HAS_ACCOUNT)
 
     assert account.properties.email_match_values == ["alice@example.test"]
     assert account.properties.entra_object_id_match_values == [object_id]
@@ -2708,9 +2940,11 @@ def test_inbound_automatic_username_policy_emits_canonical_rule_and_accounts():
 
     rule = SamlAccountResolutionRule.model_validate(rule_row)
     field = SamlAccountResolutionField.model_validate(field_row)
-    rule._lookup = _SamlLookup()
-    field._lookup = _SamlLookup()
-    assert [edge.kind for edge in rule.edges] == [ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD]
+    lookup = _SamlLookup()
+    lookup.add_inbound_idp(idp)
+    rule._lookup = lookup
+    field._lookup = lookup
+    assert list(rule.edges) == []
     assert list(field.edges) == []
 
     service_provider = _inbound_provider(
@@ -2725,6 +2959,12 @@ def test_inbound_automatic_username_policy_emits_canonical_rule_and_accounts():
     )
     edges = list(service_provider.edges)
     assert ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE in {edge.kind for edge in edges}
+    rule_fields = [
+        edge for edge in edges if edge.kind == ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD
+    ]
+    assert len(rule_fields) == 1
+    assert rule_fields[0].start.value == rule.as_node.id
+    assert rule_fields[0].end.value == field.as_node.id
     account_edges = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
     value_edges = [
         edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
@@ -2749,16 +2989,6 @@ def test_inbound_rule_candidates_do_not_overwrite_direct_account_binding():
     service_provider_row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
     assert service_provider_row is not None
 
-    lookup = _SamlLookup(
-        accounts=(
-            ("00u_okta_user", "ACTIVE", "alice@example.test"),
-            ("00u_unlinked", "ACTIVE", "bob@example.test"),
-            ("00u_blocked", "SUSPENDED", "blocked@example.test"),
-        ),
-        status="ACTIVE",
-        directly_linked_accounts=frozenset({"00u_okta_user"}),
-    )
-    service_provider = _inbound_provider(idp, lookup)
     direct_user = _idp_user(
         profile={
             "email": "alice@example.test",
@@ -2766,7 +2996,14 @@ def test_inbound_rule_candidates_do_not_overwrite_direct_account_binding():
             "subjectNameQualifier": "example.test",
         }
     )
-    direct_user._lookup = lookup
+    lookup = _SamlLookup(
+        accounts=(
+            _account_from_link(direct_user, login="alice@example.test"),
+            ("00u_unlinked", "ACTIVE", "bob@example.test"),
+            ("00u_blocked", "SUSPENDED", "blocked@example.test"),
+        )
+    )
+    service_provider = _inbound_provider(idp, lookup)
 
     edges = [*service_provider.edges, *direct_user.edges]
     account_edges = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
@@ -2802,25 +3039,271 @@ def test_inbound_rule_without_account_values_is_retained_and_warns(caplog):
 
     assert ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE in {edge.kind for edge in edges}
     assert not [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
-    assert "rule_field_has_no_account_values" in caplog.text
+    assert (
+        "rule_field_has_no_account_values for 0oa_idp: "
+        "account field values were omitted"
+    ) in caplog.text
 
 
-def test_inbound_same_route_with_conflicting_properties_stops_conversion():
+def test_identical_saved_providers_emit_only_one_set_per_conversion(monkeypatch):
     idp = _identity_provider()
-    provider = _inbound_provider(idp)
-    issuer, expression, routes = provider._lookup.inbound_saml_evidence(idp.id)
-    duplicate = json.loads(routes[0])
-    duplicate["id"] = "second-route"
-    duplicate["index"] = 9
-    provider.acs_ids.append(duplicate["id"])
-    provider._lookup.inbound_evidence[idp.id] = (
-        issuer,
-        expression,
-        (*routes, json.dumps(duplicate)),
+    stubs = _SamlLookup()
+    stubs.add_inbound_idp(idp)
+    lookup = OktaLookup(duckdb.connect(":memory:"))
+    monkeypatch.setattr(lookup, "inbound_saml_evidence", stubs.inbound_saml_evidence)
+    monkeypatch.setattr(lookup, "org_id", stubs.org_id)
+    monkeypatch.setattr(
+        lookup, "iter_user_saml_accounts", stubs.iter_user_saml_accounts
+    )
+    row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
+    assert row is not None
+
+    original = SamlServiceProvider.model_validate(row)
+    identical = SamlServiceProvider.model_validate({**row, "_dlt_id": "other-id"})
+    different = SamlServiceProvider.model_validate({**row, "idp_name": "Other name"})
+    original._lookup = identical._lookup = different._lookup = lookup
+
+    assert original.as_node is not None and list(original.edges)
+    assert identical.as_node is None and list(identical.edges) == []
+    assert different.as_node is None and list(different.edges) == []
+
+    lookup.begin_inbound_conversion()
+    rerun = SamlServiceProvider.model_validate(row)
+    rerun._lookup = lookup
+    assert rerun.as_node is not None and list(rerun.edges)
+
+
+@pytest.mark.parametrize(
+    ("change", "reason", "enabled", "expected_name"),
+    [
+        (
+            {"idp_name": "different saved name"},
+            "provider_conflicting_name",
+            True,
+            "0oa_idp",
+        ),
+        (
+            {"idp_status": "INACTIVE", "enabled": False},
+            "provider_conflicting_enablement",
+            None,
+            "Example inbound SAML",
+        ),
+    ],
+)
+def test_saved_provider_disagreement_preserves_only_agreed_proof(
+    tmp_path,
+    monkeypatch,
+    caplog,
+    change,
+    reason,
+    enabled,
+    expected_name,
+):
+    idp = _identity_provider(policy=_automatic_username_policy())
+    row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
+    assert row is not None
+    different = {**row, **change}
+    connection = duckdb.connect(":memory:")
+    connection.execute("CREATE SCHEMA okta")
+    for name, rows in {
+        "saml_service_providers": [row, different],
+        "saml_trusted_issuers": [saml_trusted_issuer_row(idp, TEST_TENANT_DOMAIN)],
+        "saml_account_resolution_rules": [saml_account_resolution_rule_row(idp)],
+        "saml_account_resolution_fields": [saml_account_resolution_field_row(idp)],
+        "saml_sp_assertion_consumer_services": saml_sp_acs_rows(idp),
+    }.items():
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(rows))
+        connection.execute(
+            f"CREATE TABLE okta.{name} AS SELECT * FROM read_json_auto(?)", [str(path)]
+        )
+    saml_inbound_evidence(connection)
+    lookup = OktaLookup(connection)
+    stubs = _SamlLookup(accounts=(("00u_rule", "ACTIVE", "principal@example.test"),))
+    monkeypatch.setattr(lookup, "org_id", stubs.org_id)
+    monkeypatch.setattr(
+        lookup, "iter_user_saml_accounts", stubs.iter_user_saml_accounts
     )
 
-    with pytest.raises(FactError, match="conflicting properties"):
-        list(provider.edges)
+    provider = SamlServiceProvider.model_validate(different)
+    duplicate = SamlServiceProvider.model_validate(row)
+    provider._lookup = duplicate._lookup = lookup
+    node = provider.as_node
+    assert node.properties.name == expected_name
+    assert node.properties.enabled is enabled
+    assert node.properties.okta_account_resolution_diagnostics == [reason]
+    assert caplog.text.count(f"{reason} for 0oa_idp") == 1
+    assert "different saved name" not in caplog.text
+    assert duplicate.as_node is None and list(duplicate.edges) == []
+    kinds = {edge.kind for edge in provider.edges}
+    assert {
+        ek.SAML_TRUSTS_ISSUER,
+        ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE,
+        ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE,
+        ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD,
+    } <= kinds
+    assert (ek.SAML_HAS_ACCOUNT in kinds) is (enabled is True)
+    assert (ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE in kinds) is (enabled is True)
+
+
+def test_inbound_warnings_use_native_ids_without_assertion_values(caplog):
+    idp_user = _idp_user()
+    lookup = _SamlLookup(accounts=(_account_from_link(idp_user, status=None),))
+    list(_inbound_provider(_identity_provider(), lookup).edges)
+
+    provider = _inbound_provider(_identity_provider())
+    evidence = provider._lookup.inbound_saml_evidence(provider.idp_id)
+    provider._lookup.inbound_evidence[provider.idp_id] = replace(
+        evidence,
+        provider=replace(
+            evidence.provider, diagnostics=("assertion-value-must-not-be-logged",)
+        ),
+    )
+    provider.as_node
+
+    assert "account_state_unknown for 00U_OKTA_USER" in caplog.text
+    assert "unknown_account_resolution_diagnostic for 0oa_idp" in caplog.text
+    assert "assertion-value-must-not-be-logged" not in caplog.text
+    assert "alice@example.test" not in caplog.text
+
+
+def test_inbound_conflicting_route_is_omitted_without_losing_other_facts(caplog):
+    idp = _identity_provider()
+    provider = _inbound_provider(idp)
+    evidence = provider._lookup.inbound_saml_evidence(idp.id)
+    duplicate = json.loads(evidence.routes[0])
+    duplicate["id"] = "second-route"
+    duplicate["index"] = 9
+    independent = {
+        **duplicate,
+        "id": "independent-route",
+        "acs_url": "https://example.test/known",
+    }
+    provider._lookup.inbound_evidence[idp.id] = replace(
+        evidence,
+        routes=(*evidence.routes, json.dumps(duplicate), json.dumps(independent)),
+        provider=replace(
+            evidence.provider,
+            route_ids=evidence.provider.route_ids
+            | {duplicate["id"], independent["id"]},
+        ),
+    )
+
+    node = provider.as_node
+    edges = list(provider.edges)
+    kinds = {edge.kind for edge in edges}
+
+    assert (
+        "route_omitted_conflicting_properties"
+        in node.properties.okta_account_resolution_diagnostics
+    )
+    assert "route_omitted_conflicting_properties for okta:saml:sp-acs:" in caplog.text
+    assert [
+        edge.end.value
+        for edge in edges
+        if edge.kind == ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE
+    ] == [shared_acs_id(independent["acs_url"], independent["sp_entity_id"])]
+    assert {ek.SAML_IMPLEMENTS, ek.SAML_TRUSTS_ISSUER} <= kinds
+
+
+@pytest.mark.parametrize("field", ["acs_url", "sp_entity_id"])
+def test_blank_inbound_route_has_no_node_or_edge(field, caplog):
+    idp = _identity_provider()
+    provider = _inbound_provider(idp)
+    evidence = provider._lookup.inbound_saml_evidence(idp.id)
+    row = json.loads(evidence.routes[0])
+    row[field] = "  "
+    provider._lookup.inbound_evidence[idp.id] = replace(
+        evidence, routes=(json.dumps(row),)
+    )
+    route = SamlServiceProviderAssertionConsumerService.model_validate(row)
+    route._lookup = provider._lookup
+
+    assert route.as_node is None
+    assert (
+        "route_omitted_blank_endpoint"
+        in provider.as_node.properties.okta_account_resolution_diagnostics
+    )
+    assert ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE not in {
+        edge.kind for edge in provider.edges
+    }
+    assert f"route_omitted_blank_endpoint for {row['id']}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "omitted_kind"),
+    [
+        (
+            {"row_count": 0, "issuer": None, "rule_expression": None, "routes": ()},
+            "provider_evidence_missing_row",
+            ek.SAML_TRUSTS_ISSUER,
+        ),
+        (
+            {"row_count": 2, "issuer": None, "issuer_conflicts": True},
+            "issuer_omitted_conflicting_rows",
+            ek.SAML_TRUSTS_ISSUER,
+        ),
+        ({"issuer": None}, "issuer_omitted_missing_row", ek.SAML_TRUSTS_ISSUER),
+        (
+            {"routes": ()},
+            "route_omitted_missing_row",
+            ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE,
+        ),
+        (
+            {"rule_expression": None},
+            "rule_omitted_missing_row",
+            ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE,
+        ),
+        (
+            {"rule_expression": "expression-value-must-not-be-logged"},
+            "rule_omitted_unknown_expression",
+            ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE,
+        ),
+        (
+            {"rule_field_proven": False},
+            "rule_omitted_missing_field_row",
+            ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE,
+        ),
+    ],
+)
+def test_inbound_provider_omits_only_unproved_facts(change, code, omitted_kind, caplog):
+    idp = _identity_provider(policy=_automatic_username_policy())
+    provider = _inbound_provider(idp)
+    lookup = provider._lookup
+    lookup.inbound_evidence[idp.id] = replace(
+        lookup.inbound_saml_evidence(idp.id), **change
+    )
+
+    node = provider.as_node
+    kinds = {edge.kind for edge in provider.edges}
+    assert code in node.properties.okta_account_resolution_diagnostics
+    assert caplog.text.count(f"{code} for ") == 1
+    assert "expression-value-must-not-be-logged" not in caplog.text
+    assert ek.SAML_IMPLEMENTS in kinds
+    assert omitted_kind not in kinds
+    if lookup.inbound_evidence[idp.id].row_count:
+        supported = {
+            ek.SAML_TRUSTS_ISSUER,
+            ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE,
+            ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE,
+        }
+        assert supported - {omitted_kind} <= kinds
+
+    if (
+        omitted_kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE
+        or not lookup.inbound_evidence[idp.id].row_count
+    ):
+        rule = SamlAccountResolutionRule.model_validate(
+            saml_account_resolution_rule_row(idp)
+        )
+        if "rule_expression" in change and change["rule_expression"] is not None:
+            rule.expression = change["rule_expression"]
+        field = SamlAccountResolutionField.model_validate(
+            saml_account_resolution_field_row(idp)
+        )
+        rule._lookup = field._lookup = lookup
+        assert rule.as_node is None and field.as_node is None
+        assert list(rule.edges) == []
 
 
 def test_inbound_subject_nameid_policy_uses_route_scoped_exact_values():
@@ -2886,9 +3369,12 @@ def test_direct_idp_user_binding_uses_authoritative_okta_lifecycle_state():
 
     for native_status, normalized_status in expected.items():
         idp_user = _idp_user()
-        idp_user._lookup = _SamlLookup(status=native_status)
+        lookup = _SamlLookup(
+            accounts=(_account_from_link(idp_user, status=native_status),)
+        )
+        provider = _inbound_provider(_identity_provider(), lookup)
         account = next(
-            edge for edge in idp_user.edges if edge.kind == ek.SAML_HAS_ACCOUNT
+            edge for edge in provider.edges if edge.kind == ek.SAML_HAS_ACCOUNT
         )
 
         assert normalize_okta_account_state(native_status) == normalized_status

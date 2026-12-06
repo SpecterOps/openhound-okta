@@ -1,7 +1,10 @@
 import json
 import re
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlparse
 
 import duckdb
@@ -20,6 +23,71 @@ from openhound_okta.saml_group_expression import GroupSelector
 USER_SAML_CONTEXT_CACHE_MAXSIZE = 128
 
 
+@dataclass(frozen=True)
+class InboundSamlProvider:
+    """Agreed provider metadata and route references keyed by native ID."""
+
+    name: str | None = None
+    idp_type: str | None = None
+    idp_status: str | None = None
+    entity_id: str | None = None
+    enabled: bool | None = None
+    conflicts: tuple[str, ...] = ()
+    issuer_expected: bool = False
+    rule_expected: bool = False
+    route_ids: frozenset[str] = frozenset()
+    conflicting_route_ids: frozenset[str] = frozenset()
+    diagnostics: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class InboundSamlEvidence:
+    """Independently agreed issuer, rule, and route rows for one provider."""
+
+    issuer: str | None = None
+    rule_expression: str | None = None
+    routes: tuple[str, ...] = ()
+    row_count: int = 1
+    issuer_conflicts: bool = False
+    rule_conflicts: bool = False
+    rule_field_proven: bool = False
+    provider: InboundSamlProvider | None = None
+
+
+class InboundLinkProfile(NamedTuple):
+    """The native link profile fields that supply assertion evidence."""
+
+    email: str | None
+    subject_name_id: str | None
+    subject_name_qualifier: str | None
+    ms_object_identifier: str | None
+
+
+class InboundSamlLink(NamedTuple):
+    """Agreed native link inputs and the bounds of the external ID evidence."""
+
+    external_id: str | None
+    last_external_id: str | None
+    external_value_count: int
+    external_id_conflicts: bool
+    idp_url: str | None
+    idp_subject_user_name_template: str | None
+    profile: InboundLinkProfile
+    conflicting_fields: tuple[str, ...] = ()
+
+
+class InboundSamlAccount(NamedTuple):
+    """One account's rule inputs and optional direct link to the provider."""
+
+    id: str
+    status: str | None
+    login: str | None
+    login_conflicts: bool = False
+    link: InboundSamlLink | None = None
+    has_native_link: bool = False
+    status_conflicts: bool = False
+
+
 def _normalize_user_profile(profile: Any) -> dict[str, Any] | None:
     if isinstance(profile, str):
         try:
@@ -35,9 +103,23 @@ class OktaLookup(LookupManager):
         self.schema = schema
         self.client = client
         self.tenant_domain: str | None = None
+        self.inbound_warning_counts: Counter[str] = Counter()
+        self._emitted_inbound_provider_ids: set[str] = set()
         self._user_saml_context_cache: dict[
             str, tuple[str | None, dict[str, Any] | None]
         ] = {}
+
+    def begin_inbound_conversion(self) -> None:
+        """Reset the warning summary and provider deduplication for one run."""
+        self.inbound_warning_counts.clear()
+        self._emitted_inbound_provider_ids.clear()
+
+    def include_inbound_provider(self, idp_id: str) -> bool:
+        """Emit the agreed facts for each native provider once per conversion."""
+        if idp_id in self._emitted_inbound_provider_ids:
+            return False
+        self._emitted_inbound_provider_ids.add(idp_id)
+        return True
 
     @lru_cache
     def _table_exists(self, table_name: str) -> bool:
@@ -153,53 +235,143 @@ class OktaLookup(LookupManager):
         res = self._find_all_objects(f"""SELECT id FROM {self.schema}.users""")
         return res
 
-    def iter_user_saml_accounts(self):
-        """Stream authoritative Okta account IDs, lifecycle states, and logins."""
-
+    def iter_user_saml_accounts(
+        self, idp_id: str, *, include_rule_accounts: bool
+    ) -> Iterator[InboundSamlAccount]:
+        """Stream one row per account with agreed state, login and link evidence."""
         cursor = self.client.cursor()
         try:
+            # Providers without a rule only need rows with a native link.
+            join = "FULL OUTER JOIN" if include_rule_accounts else "RIGHT JOIN"
             cursor.execute(
                 f"""
-                SELECT id, status, json_extract_string(profile, '$.login') AS login
-                FROM {self.schema}.users
-                ORDER BY id
-                """
+                SELECT coalesce(u.id, l.id) AS account_id, u.status, u.login,
+                       coalesce(u.login_conflicts, false), coalesce(u.status_conflicts, false),
+                       l.id IS NOT NULL, l.supports_direct,
+                       l.first_external_id, l.last_external_id, l.external_value_count,
+                       l.external_id_conflicts, l.idp_url, l.subject_template,
+                       l.email, l.subject_name_id, l.subject_name_qualifier,
+                       l.ms_object_identifier, l.conflicting_fields
+                FROM {self.schema}.saml_inbound_users u
+                {join} (SELECT * FROM {self.schema}.saml_inbound_links WHERE idp_id = ?) l
+                    ON u.id = l.id
+                ORDER BY account_id
+                """,
+                [idp_id],
             )
             while rows := cursor.fetchmany(1000):
-                yield from rows
+                for (
+                    account_id,
+                    status,
+                    login,
+                    conflicts,
+                    state_conflicts,
+                    has_link,
+                    supports_direct,
+                    external_id,
+                    last_external_id,
+                    external_value_count,
+                    external_id_conflicts,
+                    idp_url,
+                    subject_template,
+                    email,
+                    subject_name_id,
+                    subject_name_qualifier,
+                    ms_object_identifier,
+                    conflicting_fields,
+                ) in rows:
+                    link = None
+                    if supports_direct:
+                        link = InboundSamlLink(
+                            external_id,
+                            last_external_id,
+                            external_value_count,
+                            external_id_conflicts,
+                            idp_url,
+                            subject_template,
+                            InboundLinkProfile(
+                                email,
+                                subject_name_id,
+                                subject_name_qualifier,
+                                ms_object_identifier,
+                            ),
+                            tuple(conflicting_fields),
+                        )
+                    yield InboundSamlAccount(
+                        account_id,
+                        status,
+                        login,
+                        conflicts,
+                        link,
+                        has_link,
+                        state_conflicts,
+                    )
         finally:
             cursor.close()
 
     @lru_cache
-    def inbound_saml_evidence(
-        self, idp_id: str
-    ) -> tuple[str | None, str | None, tuple[str, ...]]:
-        """Read the set-based join of previously collected inbound facts."""
+    def inbound_saml_evidence(self, idp_id: str) -> InboundSamlEvidence:
+        """Read inbound facts and retain fields on which the rows agree."""
         rows = self.client.execute(
-            f"SELECT issuer_entity_id, rule_expression, routes FROM {self.schema}.saml_inbound_evidence WHERE idp_id = ?",
-            [idp_id],
-        ).fetchall()
-        if len(rows) != 1:
-            raise ValueError(
-                f"inbound SAML evidence for {idp_id} is missing or conflicting"
-            )
-        issuer, expression, routes = rows[0]
-        return issuer, expression, tuple(routes or ())
-
-    @lru_cache
-    def directly_linked_saml_account_ids(self, idp_id: str) -> frozenset[str]:
-        """Return native Okta accounts already linked to one inbound IdP."""
-
-        rows = self._find_all_objects(
             f"""
-            SELECT id
-            FROM {self.schema}.identity_provider_users
-            WHERE idp_id = ?
-            ORDER BY id
+            SELECT issuer_entity_id, rule_expression, routes, rule_field_proven,
+                   name, idp_type, idp_status, entity_id, enabled, conflicts,
+                   issuer_expected, rule_expected, route_id_lists, diagnostics
+            FROM {self.schema}.saml_inbound_evidence WHERE idp_id = ?
             """,
             [idp_id],
+        ).fetchall()
+        if not rows:
+            return InboundSamlEvidence(row_count=0)
+        (
+            issuer,
+            expression,
+            routes,
+            _,
+            name,
+            idp_type,
+            idp_status,
+            entity_id,
+            enabled,
+            conflicts,
+            issuer_expected,
+            rule_expected,
+            route_id_lists,
+            diagnostics,
+        ) = rows[0]
+        issuer_conflicts = any(row[0] != issuer for row in rows)
+        rule_conflicts = any(row[1] != expression for row in rows)
+        agreed_routes = set(routes or ())
+        for row in rows[1:]:
+            agreed_routes.intersection_update(row[2] or ())
+        route_ids = frozenset(route_id_lists[0])
+        for route_list in route_id_lists[1:]:
+            route_ids = route_ids.intersection(route_list)
+        all_route_ids = frozenset(
+            route_id for route_list in route_id_lists for route_id in route_list
         )
-        return frozenset(account_id for (account_id,) in rows)
+        return InboundSamlEvidence(
+            issuer=None if issuer_conflicts else issuer,
+            rule_expression=None if rule_conflicts else expression,
+            routes=tuple(sorted(agreed_routes)),
+            row_count=len(rows),
+            issuer_conflicts=issuer_conflicts,
+            rule_conflicts=rule_conflicts,
+            rule_field_proven=all(row[3] for row in rows),
+            provider=InboundSamlProvider(
+                name,
+                idp_type,
+                idp_status,
+                entity_id,
+                enabled,
+                tuple(conflicts),
+                issuer_expected,
+                rule_expected,
+                route_ids,
+                all_route_ids - route_ids,
+                tuple(diagnostics),
+            ),
+        )
 
     @lru_cache
     def user_status(self, user_id: str) -> str | None:

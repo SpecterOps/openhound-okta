@@ -1,8 +1,10 @@
 from pathlib import Path
+import logging
 from typing import Any, cast
 
 import dlt
 from dlt.common.configuration import inject_section, resolve_configuration
+from dlt.common.pipeline import LoadInfo
 from dlt.extract.pipe_iterator import PipeIterator
 from dlt.extract.source import DltSource
 from openhound.core.app import OpenHound
@@ -17,6 +19,7 @@ from openhound_okta.transforms import transforms
 from openhound_okta.utils.auth import CREDENTIALS_SECTIONS, OktaCredentials
 
 app = OpenHound("okta", help="OpenGraph collector for Okta")
+logger = logging.getLogger(__name__)
 
 _TELEMETRY_CONFIG_PREFIX = "sources.source.okta.telemetry"
 
@@ -147,6 +150,18 @@ def convert(ctx: ConvertContext):
     lookup = cast("OktaLookup | None", ctx.lookup)
     if lookup is not None:
         lookup.tenant_domain = tenant_domain
+        original_run = ctx.pipeline.run
+
+        def run_with_inbound_summary(*args, **kwargs):
+            lookup.begin_inbound_conversion()
+            try:
+                return original_run(*args, **kwargs)
+            finally:
+                counts = dict(sorted(lookup.inbound_warning_counts.items()))
+                log_summary = logger.warning if counts else logger.info
+                log_summary("Inbound SAML warning summary: %s", counts)
+
+        ctx.pipeline.run = run_with_inbound_summary  # type: ignore[method-assign]
     return okta_source(), {
         "tenant": tenant_domain,
         "saml_group_eligibility_mode": saml_group_eligibility_mode,
@@ -194,4 +209,23 @@ def preprocessing_resources() -> dict[str, str]:
 
 @app.preproc(transformer=transforms)
 def preprocess(ctx: PreProcContext):
+    # OpenHound 0.5.1 builds its filesystem source before calling _run.
+    # Map the existing stream before DLT folds the two alias keys together.
+    original_run = ctx.pipeline._run
+
+    def run_with_link_alias(source: DltSource, **kwargs: Any) -> LoadInfo:
+        """Normalize legacy link aliases on the original loader pass."""
+        source.resources["identity_provider_users"].add_map(_saved_link_alias)
+        return original_run(source, **kwargs)
+
+    ctx.pipeline._run = run_with_link_alias  # type: ignore[method-assign]
     return preprocessing_resources()
+
+
+def _saved_link_alias(row: dict[str, Any]) -> dict[str, Any]:
+    """Match IDPUser's preference for an explicit externalId, including null."""
+    if "externalId" not in row:
+        return row
+    canonical = row.copy()
+    canonical["external_id"] = canonical.pop("externalId")
+    return canonical

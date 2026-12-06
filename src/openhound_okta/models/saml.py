@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field as dc_field, replace
-from functools import cache, partial
+from enum import StrEnum
+from functools import cache, cached_property, partial
 from itertools import batched
 import hashlib
 import json
@@ -14,7 +15,7 @@ from openhound.core.asset import BaseAsset, EdgeDef, NodeDef
 from openhound.core.models.entries_dataclass import Edge, EdgePath, EdgeProperties
 from openhound_saml_producer import NODE_DEFS, Producer
 from openhound_saml_producer.contract import ConditionTemplate, NodeKind
-from openhound_saml_producer.errors import BuildWarning, FactError
+from openhound_saml_producer.errors import BuildWarning
 from openhound_saml_producer.facts import (
     AccountFact,
     AccountFieldFact,
@@ -38,7 +39,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from openhound_okta.graph import OktaOwnedEdgePath, OktaNode, OktaNodeProperties
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
-from openhound_okta.lookup import OktaLookup
+from openhound_okta.lookup import (
+    InboundSamlAccount,
+    InboundSamlLink,
+    InboundSamlProvider,
+    OktaLookup,
+)
 from openhound_okta.main import app
 from openhound_okta.oin_routes import SamlRouteEvidence, resolve_oin_routes
 from openhound_okta.app_names import AppName
@@ -1146,6 +1152,24 @@ def _empty_policy_filter(value: Any) -> bool:
     return value is None or value == "" or value == {} or value == []
 
 
+class _InboundPolicyDiagnostic(StrEnum):
+    """Fixed diagnostic codes safe to report from saved policy evidence."""
+
+    MISSING_POLICY = "missing_identity_provider_policy"
+    MISSING_ACCOUNT_LINK = "missing_policy.accountLink"
+    MISSING_SUBJECT = "missing_policy.subject"
+    ACCOUNT_LINK_ACTION = "policy.accountLink.action_must_be_AUTO"
+    ACCOUNT_LINK_FILTER = "policy.accountLink.filter_is_scoped_or_unsupported"
+    MATCH_TYPE = "policy.subject.matchType_must_be_USERNAME"
+    SUBJECT_FILTER = "policy.subject.filter_is_unsupported"
+    MATCH_ATTRIBUTE = "policy.subject.matchAttribute_conflicts_with_username"
+    TRANSFORMED_USERNAME = "transformed_username_matching_is_unsupported"
+    USERNAME_TEMPLATE = "policy.subject.userNameTemplate_is_unsupported"
+
+
+_INBOUND_POLICY_DIAGNOSTICS = frozenset(code.value for code in _InboundPolicyDiagnostic)
+
+
 def _account_resolution_evidence(identity_provider) -> _AccountResolutionEvidence:
     """Fail closed unless Okta fully proves automatic exact login matching."""
 
@@ -1155,32 +1179,32 @@ def _account_resolution_evidence(identity_provider) -> _AccountResolutionEvidenc
     policy = getattr(identity_provider, "policy", None)
     if policy is None:
         return _AccountResolutionEvidence(
-            diagnostics=("missing_identity_provider_policy",)
+            diagnostics=(_InboundPolicyDiagnostic.MISSING_POLICY.value,)
         )
 
     account_link = getattr(policy, "account_link", None)
     subject = getattr(policy, "subject", None)
     diagnostics: list[str] = []
     if not isinstance(account_link, dict):
-        diagnostics.append("missing_policy.accountLink")
+        diagnostics.append(_InboundPolicyDiagnostic.MISSING_ACCOUNT_LINK.value)
         account_link = {}
     if not isinstance(subject, dict):
-        diagnostics.append("missing_policy.subject")
+        diagnostics.append(_InboundPolicyDiagnostic.MISSING_SUBJECT.value)
         subject = {}
 
     if _clean(account_link.get("action")) != "AUTO":
-        diagnostics.append("policy.accountLink.action_must_be_AUTO")
+        diagnostics.append(_InboundPolicyDiagnostic.ACCOUNT_LINK_ACTION.value)
     if not _empty_policy_filter(account_link.get("filter")):
-        diagnostics.append("policy.accountLink.filter_is_scoped_or_unsupported")
+        diagnostics.append(_InboundPolicyDiagnostic.ACCOUNT_LINK_FILTER.value)
 
     if _clean(subject.get("matchType")) != "USERNAME":
-        diagnostics.append("policy.subject.matchType_must_be_USERNAME")
+        diagnostics.append(_InboundPolicyDiagnostic.MATCH_TYPE.value)
     if not _empty_policy_filter(subject.get("filter")):
-        diagnostics.append("policy.subject.filter_is_unsupported")
+        diagnostics.append(_InboundPolicyDiagnostic.SUBJECT_FILTER.value)
     if not _empty_policy_filter(subject.get("matchAttribute")):
-        diagnostics.append("policy.subject.matchAttribute_conflicts_with_username")
+        diagnostics.append(_InboundPolicyDiagnostic.MATCH_ATTRIBUTE.value)
     if getattr(policy, "transformed_username_matching_enabled", None) is True:
-        diagnostics.append("transformed_username_matching_is_unsupported")
+        diagnostics.append(_InboundPolicyDiagnostic.TRANSFORMED_USERNAME.value)
 
     user_name_template = subject.get("userNameTemplate")
     template = (
@@ -1198,7 +1222,7 @@ def _account_resolution_evidence(identity_provider) -> _AccountResolutionEvidenc
         else None
     )
     if assertion_field is None:
-        diagnostics.append("policy.subject.userNameTemplate_is_unsupported")
+        diagnostics.append(_InboundPolicyDiagnostic.USERNAME_TEMPLATE.value)
 
     if diagnostics:
         return _AccountResolutionEvidence(diagnostics=tuple(diagnostics))
@@ -2244,7 +2268,6 @@ class SamlTrustedIssuer(BaseAsset):
     @property
     def as_node(self):
         if not self.entity_id.strip():
-            logger.warning("Withholding a blank inbound SAML issuer")
             return None
         return issuer_node(
             INBOUND_PRODUCER,
@@ -2332,6 +2355,9 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
 
     @property
     def as_node(self):
+        """Emit a shared ACS node only when both endpoint values are present."""
+        if not self.acs_url.strip() or not self.sp_entity_id.strip():
+            return None
         return acs_node(
             INBOUND_PRODUCER,
             inbound_environment_id(self._lookup),
@@ -2377,22 +2403,29 @@ def inbound_assertion_field(expression: str | None) -> str | None:
         assert rule is not None
         if render_rule(rule.conditions).expression == expression:
             return field
-    raise FactError("collected inbound account resolution expression is unsupported")
+    return None
 
 
 def inbound_provider_fact(
     environment_id: str,
     idp_id: str,
     idp_name: str,
-    enabled: bool,
+    enabled: bool | None,
     *,
     entity_id: str | None = None,
     assertion_field: str | None = None,
     idp_type: str | None = None,
     idp_status: str | None = None,
+    diagnostics: tuple[str, ...] = (),
 ) -> ServiceProviderFact:
     """Describe an Okta IdP's SP with the same identity at every edge."""
     rule = inbound_rule(assertion_field)
+    extras: dict[str, str | list[str] | None] = {
+        "okta_idp_type": idp_type,
+        "okta_idp_status": idp_status,
+    }
+    if diagnostics:
+        extras["okta_account_resolution_diagnostics"] = list(diagnostics)
     return ServiceProviderFact(
         environment_id=environment_id,
         native_key=idp_id,
@@ -2402,18 +2435,38 @@ def inbound_provider_fact(
         enabled=enabled,
         entity_id=entity_id,
         rules=(rule,) if rule else (),
-        extras={"okta_idp_type": idp_type, "okta_idp_status": idp_status},
+        extras=extras,
     )
 
 
-def log_inbound_warnings(warnings: list[BuildWarning]) -> None:
-    """Surface producer warnings without writing them to graph properties."""
+def log_inbound_warning(
+    lookup: OktaLookup, kind: str, native_id: str, effect: str
+) -> None:
+    """Log and count one inbound problem without recording assertion values."""
+    logger.warning("Inbound SAML %s for %s: %s", kind, native_id, effect)
+    counts = getattr(lookup, "inbound_warning_counts", None)
+    if counts is not None:
+        counts[kind] += 1
+
+
+def log_inbound_warnings(
+    warnings: list[BuildWarning], lookup: OktaLookup, idp_id: str
+) -> None:
+    """Report producer warnings using native IDs and fixed, value-free text."""
+    effects = {
+        "account_state_unknown": "account state is unknown; the account edge is retained",
+        "match_values_repeated": "repeated evidence values were omitted",
+        "rule_field_has_no_account_values": "account field values were omitted",
+    }
     for warning in warnings:
-        logger.warning(
-            "SAML producer %s: %s (%s)",
-            warning.code,
-            warning.detail,
-            warning.node_or_edge,
+        # The producer labels account warnings with the account endpoint ID.
+        # The field name is fixed by this collector and is not an assertion value.
+        account_id = warning.node_or_edge.partition("->")[2].partition(" field ")[0]
+        log_inbound_warning(
+            lookup,
+            str(warning.code),
+            account_id or idp_id,
+            effects.get(str(warning.code), "the producer reported an issue"),
         )
 
 
@@ -2438,6 +2491,165 @@ class SamlInboundRoute(BaseModel):
             is_default=self.is_default,
             route_source=self.route_source,
         )
+
+
+@dataclass(frozen=True)
+class _InboundProviderFacts:
+    """Facts whose saved rows still prove an issuer, rule, or route."""
+
+    issuer: str | None
+    assertion_field: str | None
+    routes: tuple[RouteFact, ...]
+    diagnostics: tuple[str, ...]
+    provider: InboundSamlProvider
+
+
+def _external_id_uses_scoped_values(
+    link: InboundSamlLink, typed_identities: list[str]
+) -> bool:
+    """Tell whether any candidate was in the scoped-exact family before withholding it."""
+    # Okta supplies at most one typed email and Entra object ID here. If there
+    # are more raw candidates, comparing only the two bounds cannot prove all
+    # of them are already classified by independent evidence.
+    if link.external_value_count > 2:
+        return True
+    classified = {value.casefold() for value in typed_identities}
+    return any(
+        value.casefold() not in classified
+        for candidate in (link.external_id, link.last_external_id)
+        if (value := _clean(candidate))
+    )
+
+
+def _inbound_profile_conflicts(link: InboundSamlLink) -> dict[str, tuple[str, ...]]:
+    """Describe which disagreeing native inputs withhold a typed value family."""
+    source = saml_match_source(link.idp_subject_user_name_template)
+    impacts: dict[str, tuple[str, ...]] = {
+        "subject_template": ("email_match_values", "scoped_exact_match_values"),
+        "ms_object_identifier": (
+            "entra_object_id_match_values",
+            "scoped_exact_match_values",
+        ),
+    }
+    if source == "idpuser.email":
+        impacts["email"] = ("email_match_values",)
+    if source in {
+        "idpuser.subjectNameId",
+        "idpuser.subjectNameId + '@' + idpuser.subjectNameQualifier",
+    }:
+        impacts["subject_name_id"] = ("scoped_exact_match_values",)
+    if source in {
+        "idpuser.subjectNameQualifier",
+        "idpuser.subjectNameId + '@' + idpuser.subjectNameQualifier",
+    }:
+        impacts["subject_name_qualifier"] = ("scoped_exact_match_values",)
+    if link.profile.ms_object_identifier:
+        impacts["idp_url"] = (
+            "entra_object_id_match_values",
+            "scoped_exact_match_values",
+        )
+    return {
+        field: impacts[field] for field in link.conflicting_fields if field in impacts
+    }
+
+
+def _inbound_account_fact(
+    row: InboundSamlAccount, include_login: bool, lookup: OktaLookup
+) -> AccountFact | None:
+    """Combine rule and link evidence without letting either overwrite the account edge."""
+    login_conflicts = include_login and row.login_conflicts
+    login_values = _dedupe([row.login]) if include_login and not login_conflicts else []
+    fields = (
+        (
+            AccountFieldFact(
+                name="login",
+                match_values=login_values,
+                canonical_match_values=login_values,
+                incomplete=login_conflicts,
+            ),
+        )
+        if login_values or login_conflicts
+        else ()
+    )
+    link = row.link
+    external_conflicts = link is not None and link.external_id_conflicts
+    if not fields and link is None:
+        return None
+
+    omitted_fields = []
+    if login_conflicts:
+        omitted_fields.append("profile.login")
+    if external_conflicts:
+        omitted_fields.append("externalId")
+    if row.status_conflicts:
+        omitted_fields.append("status")
+    profile_conflicts = _inbound_profile_conflicts(link) if link is not None else {}
+    omitted_fields.extend(profile_conflicts)
+    if omitted_fields:
+        log_inbound_warning(
+            lookup,
+            "conflicting_account_records",
+            row.id,
+            f"{', '.join(omitted_fields)} evidence and direct binding were omitted",
+        )
+
+    evidence = (
+        saml_idp_user_identity_evidence(
+            link._replace(external_id=None) if external_conflicts else link
+        )
+        if link is not None
+        else None
+    )
+    match_values = evidence["match_values"] if evidence else []
+    email = evidence["email_match_values"] if evidence else []
+    entra = evidence["entra_object_id_match_values"] if evidence else []
+    scoped = evidence["scoped_exact_match_values"] if evidence else []
+    incomplete_fields = {
+        family for families in profile_conflicts.values() for family in families
+    }
+    if link is not None and external_conflicts:
+        if _external_id_uses_scoped_values(link, [*email, *entra]):
+            incomplete_fields.add("scoped_exact_match_values")
+        else:
+            # The native field disagrees, but these values supplied no typed
+            # family of their own. Keep only the reason and any rule field proof.
+            match_values, email, entra, scoped = [], [], [], []
+    if incomplete_fields:
+        if "email_match_values" in incomplete_fields:
+            email = []
+        if "entra_object_id_match_values" in incomplete_fields:
+            entra = []
+        if "scoped_exact_match_values" in incomplete_fields:
+            scoped = []
+        retained = {value.casefold() for value in [*email, *entra, *scoped]}
+        match_values = [value for value in match_values if value.casefold() in retained]
+    direct_binding = bool(email or entra or scoped) and not omitted_fields
+    if not match_values and not fields and not omitted_fields:
+        return None
+    return AccountFact(
+        account=OktaOwnedEdgePath(value=row.id, match_by="id"),
+        match_values=(
+            match_values if external_conflicts else match_values or login_values
+        ),
+        email_match_values=email,
+        entra_object_id_match_values=entra,
+        scoped_exact_match_values=scoped,
+        incomplete_match_value_fields=tuple(sorted(incomplete_fields)),
+        source_field=(
+            saml_match_source(link.idp_subject_user_name_template)
+            if link is not None
+            else "profile.login"
+        ),
+        account_state=normalize_okta_account_state(row.status),
+        direct_binding=direct_binding,
+        direct_binding_source=(
+            "GET /api/v1/idps/{idpId}/users" if direct_binding else None
+        ),
+        fields=fields,
+        extras={"okta_incomplete_reason": "conflicting_account_records"}
+        if omitted_fields
+        else {},
+    )
 
 
 @app.asset(
@@ -2472,6 +2684,13 @@ class SamlInboundRoute(BaseModel):
             traversable=False,
         ),
         EdgeDef(
+            start=nk.SAML_ACCOUNT_RESOLUTION_RULE,
+            end=nk.SAML_ACCOUNT_RESOLUTION_FIELD,
+            kind=ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD,
+            description="Okta account-resolution rule reads the native login field",
+            traversable=False,
+        ),
+        EdgeDef(
             start=nk.SAML_SERVICE_PROVIDER,
             end=nk.USER,
             kind=ek.SAML_HAS_ACCOUNT,
@@ -2503,142 +2722,277 @@ class SamlServiceProvider(BaseAsset):
     account_resolution_diagnostics: list[str] = Field(default_factory=list)
     enabled: bool
 
-    @property
+    @cached_property
+    def _include_in_graph(self) -> bool:
+        """Claim the native ID regardless of which saved copy triggers conversion."""
+        lookup = cast(OktaLookup, self._lookup)
+        return lookup.include_inbound_provider(self.idp_id)
+
+    @cached_property
     def _fact(self) -> ServiceProviderFact:
-        _, expression, _ = self._evidence
+        """Build the provider from independently verified saved facts."""
+        provider = self._evidence.provider
         return inbound_provider_fact(
             inbound_environment_id(cast(OktaLookup, self._lookup)),
             self.idp_id,
-            self.idp_name,
-            self.enabled,
-            entity_id=self.sp_entity_id,
-            assertion_field=inbound_assertion_field(expression),
-            idp_type=self.idp_type,
-            idp_status=self.idp_status,
+            provider.name or self.idp_id,
+            provider.enabled,
+            entity_id=provider.entity_id,
+            assertion_field=self._evidence.assertion_field,
+            idp_type=provider.idp_type,
+            idp_status=provider.idp_status,
+            diagnostics=self._evidence.diagnostics,
+        )
+
+    @cached_property
+    def _evidence(self) -> _InboundProviderFacts:
+        """Resolve each provider fact and record omissions once per object."""
+        lookup = cast(OktaLookup, self._lookup)
+        evidence = lookup.inbound_saml_evidence(self.idp_id)
+        provider = evidence.provider or InboundSamlProvider()
+        logged: dict[tuple[str, str], None] = {}
+
+        def diagnostic(code: str, native_id: str, effect: str) -> None:
+            """Keep graph reason codes unique while logging each affected object."""
+            key = code, native_id
+            if key not in logged:
+                logged[key] = None
+                log_inbound_warning(lookup, code, native_id, effect)
+
+        if evidence.row_count == 0:
+            diagnostic(
+                "provider_evidence_missing_row",
+                self.idp_id,
+                "issuer, route and rule evidence were omitted",
+            )
+        elif evidence.row_count > 1:
+            diagnostic(
+                "provider_evidence_repeated_rows",
+                self.idp_id,
+                "only agreed issuer, route and rule evidence was retained",
+            )
+
+        metadata_omissions = {
+            "name": (
+                "provider_conflicting_name",
+                "the native ID was used as the display name",
+            ),
+            "enabled": (
+                "provider_conflicting_enablement",
+                "account sign-in evidence was omitted",
+            ),
+            "idp_type": (
+                "provider_conflicting_type",
+                "the Okta provider type was omitted",
+            ),
+            "idp_status": (
+                "provider_conflicting_status",
+                "the Okta provider status was omitted",
+            ),
+            "entity_id": (
+                "provider_conflicting_entity_id",
+                "the provider entity ID was omitted",
+            ),
+        }
+        for field in provider.conflicts:
+            if field == "idp_status" and "enabled" in provider.conflicts:
+                continue  # One diagnostic covers the disagreement about enablement.
+            code, effect = metadata_omissions[field]
+            diagnostic(code, self.idp_id, effect)
+
+        issuer = evidence.issuer
+        issuer_problem = None
+        if evidence.issuer_conflicts:
+            issuer_problem = "issuer_omitted_conflicting_rows"
+        elif provider.issuer_expected and issuer is None:
+            issuer_problem = "issuer_omitted_missing_row"
+        elif issuer is not None and not issuer.strip():
+            issuer_problem = "issuer_omitted_blank_value"
+        if issuer_problem:
+            diagnostic(issuer_problem, self.idp_id, "issuer trust edge was omitted")
+            issuer = None
+
+        assertion_field = inbound_assertion_field(evidence.rule_expression)
+        rule_problem = None
+        if evidence.rule_conflicts:
+            rule_problem = "rule_omitted_conflicting_rows"
+        elif provider.rule_expected and evidence.rule_expression is None:
+            rule_problem = "rule_omitted_missing_row"
+        elif evidence.rule_expression is not None and assertion_field is None:
+            rule_problem = "rule_omitted_unknown_expression"
+        elif assertion_field is not None and not evidence.rule_field_proven:
+            rule_problem = "rule_omitted_missing_field_row"
+        if rule_problem:
+            diagnostic(rule_problem, self.idp_id, "account resolution rule was omitted")
+            assertion_field = None
+        for raw in provider.diagnostics:
+            code = "unknown_account_resolution_diagnostic"
+            if raw in _INBOUND_POLICY_DIAGNOSTICS:
+                code = (
+                    re.sub(r"([a-z])([A-Z])", r"\1_\2", raw).replace(".", "_").lower()
+                )
+            diagnostic(
+                code,
+                self.idp_id,
+                "account resolution rule was omitted"
+                if assertion_field is None
+                else "account resolution rule was retained",
+            )
+
+        wanted = provider.route_ids
+        for route_id in sorted(provider.conflicting_route_ids):
+            diagnostic(
+                "route_omitted_conflicting_references",
+                route_id,
+                "ACS route edge was omitted",
+            )
+        present: set[str] = set()
+        blank_routes: set[str] = set()
+        endpoints_by_id: dict[str, str] = {}
+        unique: dict[str, SamlInboundRoute] = {}
+        conflicts: dict[str, str] = {}
+        for raw_route in evidence.routes:
+            route = SamlInboundRoute.model_validate_json(raw_route)
+            if route.id not in wanted:
+                continue
+            present.add(route.id)
+            if not route.acs_url.strip() or not route.sp_entity_id.strip():
+                blank_routes.add(route.id)
+                continue
+            endpoint_id = shared_acs_id(route.acs_url, route.sp_entity_id)
+            prior_endpoint = endpoints_by_id.setdefault(route.id, endpoint_id)
+            if prior_endpoint != endpoint_id:
+                conflicts[prior_endpoint] = route.id
+                conflicts[endpoint_id] = route.id
+            prior = unique.setdefault(endpoint_id, route)
+            if prior.as_fact() != route.as_fact():
+                conflicts[endpoint_id] = min(
+                    prior.id, route.id, conflicts.get(endpoint_id, route.id)
+                )
+        for route_id in sorted(wanted - present):
+            diagnostic(
+                "route_omitted_missing_row", route_id, "ACS route edge was omitted"
+            )
+        for route_id in sorted(blank_routes):
+            diagnostic(
+                "route_omitted_blank_endpoint", route_id, "ACS route edge was omitted"
+            )
+        for route_id in conflicts.values():
+            diagnostic(
+                "route_omitted_conflicting_properties",
+                route_id,
+                "ACS route edge was omitted",
+            )
+
+        blank_endpoints = {
+            endpoints_by_id[route_id]
+            for route_id in blank_routes
+            if route_id in endpoints_by_id
+        }
+        return _InboundProviderFacts(
+            issuer,
+            assertion_field,
+            tuple(
+                route.as_fact()
+                for endpoint, route in unique.items()
+                if endpoint not in conflicts and endpoint not in blank_endpoints
+            ),
+            tuple(dict.fromkeys(code for code, _ in logged)),
+            provider,
         )
 
     @property
-    def _evidence(self) -> tuple[str | None, str | None, tuple[SamlInboundRoute, ...]]:
-        issuer, expression, raw_routes = cast(
-            OktaLookup, self._lookup
-        ).inbound_saml_evidence(self.idp_id)
-        if self.issuer_id and issuer is None:
-            raise FactError(f"inbound issuer row is missing for {self.idp_id}")
-        if self.account_resolution_rule_id and expression is None:
-            raise FactError(f"inbound account rule row is missing for {self.idp_id}")
-        routes = tuple(SamlInboundRoute.model_validate_json(row) for row in raw_routes)
-        wanted = set(self.acs_ids)
-        selected = tuple(route for route in routes if route.id in wanted)
-        if {route.id for route in selected} != wanted:
-            raise FactError(f"inbound ACS route row is missing for {self.idp_id}")
-        unique: dict[str, SamlInboundRoute] = {}
-        for route in selected:
-            endpoint_id = shared_acs_id(route.acs_url, route.sp_entity_id)
-            prior = unique.get(endpoint_id)
-            if prior is not None and prior.as_fact() != route.as_fact():
-                raise FactError(
-                    f"inbound ACS routes have conflicting properties for {self.idp_id}"
-                )
-            unique[endpoint_id] = route
-        return issuer, expression, tuple(unique.values())
-
-    @property
     def as_node(self):
-        for diagnostic in self.account_resolution_diagnostics:
-            logger.warning("Okta inbound SAML policy %s: %s", self.idp_id, diagnostic)
+        """Emit a provider even when one of its facts was omitted."""
+        if not self._include_in_graph:
+            return None
         return service_provider_node(INBOUND_PRODUCER, self._fact)
 
     @property
-    def _account_resolution_edges(self):
-        if not self.account_resolution_rule_id:
+    def _account_resolution_edges(self) -> Iterator[Edge]:
+        """Emit a single stream of merged account facts for this provider."""
+        # Unknown enablement permits a conditional route in the correlator.
+        # Leave independently proven route and rule facts, but give it no
+        # account membership or login proof from which to derive a sign-in.
+        if self._fact.enabled is None:
             return
-
-        try:
-            lookup = self._lookup
-        except AttributeError:
-            return
-
-        directly_linked_account_ids = {
-            account_id.upper()
-            for account_id in lookup.directly_linked_saml_account_ids(self.idp_id)
-        }
-        fact = self._fact
-        found_values = False
-
-        def accounts() -> Iterator[AccountFact]:
-            for account_id, native_status, login in lookup.iter_user_saml_accounts():
-                match_values = _dedupe([login])
-                if match_values:
-                    yield AccountFact(
-                        account=OktaOwnedEdgePath(value=account_id, match_by="id"),
-                        match_values=match_values,
-                        source_field="profile.login",
-                        account_state=normalize_okta_account_state(native_status),
-                        fields=(
-                            AccountFieldFact(
-                                name="login",
-                                match_values=match_values,
-                                canonical_match_values=match_values,
-                            ),
-                        ),
-                    )
-
-        # The library returns a list of edges. Bound its peak memory while
-        # keeping the existing single streaming pass over the account rows.
-        for batch in batched(accounts(), 500):
-            found_values = True
-            edges, warnings = service_provider_edges(
+        lookup = cast(OktaLookup, self._lookup)
+        has_rule = bool(self._fact.rules)
+        # rc2 builds a list of edges. Bound that list and evaluate the warning
+        # for a missing rule field over the entire stream, not each batch.
+        found_rule_fields = False
+        rows = lookup.iter_user_saml_accounts(
+            self.idp_id, include_rule_accounts=has_rule
+        )
+        for batch in batched(rows, 500):
+            accounts = []
+            fields_only: set[str] = set()
+            for row in batch:
+                account = _inbound_account_fact(row, has_rule, lookup)
+                if account is None:
+                    continue
+                accounts.append(account)
+                # Native membership suppresses a rule candidate even if the
+                # link lacks enough evidence to emit a direct account edge.
+                if (
+                    row.has_native_link
+                    and not account.direct_binding
+                    and not account.extras
+                ):
+                    fields_only.add(row.id.upper())
+            built_edges, warnings = service_provider_edges(
                 INBOUND_PRODUCER,
-                fact,
+                self._fact,
                 native=None,
                 trusted_issuer=None,
                 routes=(),
-                accounts=batch,
+                accounts=accounts,
             )
-            log_inbound_warnings(warnings)
-            for edge in edges:
+            log_inbound_warnings(
+                [
+                    warning
+                    for warning in warnings
+                    if warning.code != "rule_field_has_no_account_values"
+                ],
+                lookup,
+                self.idp_id,
+            )
+            for edge in built_edges:
                 if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE:
+                    found_rule_fields = True
                     yield edge
-                elif edge.kind == ek.SAML_HAS_ACCOUNT:
-                    if not isinstance(edge.end, EdgePath):
-                        raise FactError("inbound account endpoint is not an ID")
-                    if edge.end.value not in directly_linked_account_ids:
-                        yield edge
-        if not found_values:
-            _, warnings = service_provider_edges(
-                INBOUND_PRODUCER, fact, native=None, trusted_issuer=None, routes=()
+                elif edge.kind == ek.SAML_HAS_ACCOUNT and (
+                    not isinstance(edge.end, EdgePath)
+                    or edge.end.value not in fields_only
+                ):
+                    yield edge
+        if has_rule and not found_rule_fields:
+            log_inbound_warning(
+                lookup,
+                "rule_field_has_no_account_values",
+                self.idp_id,
+                "account field values were omitted",
             )
-            log_inbound_warnings(warnings)
 
     @property
-    def edges(self):
-        issuer, _, routes = self._evidence
+    def edges(self) -> Iterator[Edge]:
+        """Emit proven provider relations and accounts."""
+        if not self._include_in_graph:
+            return
+        issuer = self._evidence.issuer
         edges, _ = service_provider_edges(
             INBOUND_PRODUCER,
             self._fact,
             native=OktaOwnedEdgePath(value=self.idp_id, match_by="id"),
-            trusted_issuer=(
-                IssuerFact(entity_id=issuer) if issuer and issuer.strip() else None
-            ),
-            routes=[route.as_fact() for route in routes],
+            trusted_issuer=IssuerFact(entity_id=issuer) if issuer is not None else None,
+            routes=self._evidence.routes,
         )
-        yield from (
-            edge for edge in edges if edge.kind != ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD
-        )
+        yield from edges
         yield from self._account_resolution_edges
 
 
 @app.asset(
     node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE],
-    edges=[
-        EdgeDef(
-            start=nk.SAML_ACCOUNT_RESOLUTION_RULE,
-            end=nk.SAML_ACCOUNT_RESOLUTION_FIELD,
-            kind=ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD,
-            description="Okta account-resolution rule reads the native login field",
-            traversable=False,
-        )
-    ],
 )
 class SamlAccountResolutionRule(BaseAsset):
     model_config = ConfigDict(populate_by_name=True)
@@ -2654,28 +3008,35 @@ class SamlAccountResolutionRule(BaseAsset):
 
     @property
     def as_node(self):
-        rule = inbound_rule(inbound_assertion_field(self.expression))
-        assert rule is not None
-        return account_resolution_rule_node(INBOUND_PRODUCER, self._fact, rule)
+        """Emit this saved rule only when the provider has the same proven rule."""
+        if self._fact.rules:
+            return account_resolution_rule_node(
+                INBOUND_PRODUCER, self._fact, self._fact.rules[0]
+            )
+        return None
 
-    @property
+    @cached_property
     def _fact(self) -> ServiceProviderFact:
+        """Use the same evidence as the provider rule edge."""
+        lookup = cast(OktaLookup, self._lookup)
+        evidence = lookup.inbound_saml_evidence(self.idp_id)
         return inbound_provider_fact(
-            inbound_environment_id(cast(OktaLookup, self._lookup)),
+            inbound_environment_id(lookup),
             self.idp_id,
             self.idp_name,
             True,
-            assertion_field=inbound_assertion_field(self.expression),
+            assertion_field=(
+                inbound_assertion_field(evidence.rule_expression)
+                if evidence.rule_field_proven
+                and evidence.rule_expression == self.expression
+                else None
+            ),
         )
 
     @property
-    def edges(self):
-        edges, _ = service_provider_edges(
-            INBOUND_PRODUCER, self._fact, native=None, trusted_issuer=None, routes=()
-        )
-        yield from (
-            edge for edge in edges if edge.kind == ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD
-        )
+    def edges(self) -> Iterator[Edge]:
+        """The provider emits the field edge once from agreed rule evidence."""
+        return iter(())
 
 
 @app.asset(
@@ -2691,10 +3052,19 @@ class SamlAccountResolutionField(BaseAsset):
 
     @property
     def as_node(self):
+        """Emit only the field read by the provider's proven rule."""
+        lookup = cast(OktaLookup, self._lookup)
+        evidence = lookup.inbound_saml_evidence(self.idp_id)
+        if (
+            self.account_field_name != "login"
+            or not evidence.rule_field_proven
+            or inbound_assertion_field(evidence.rule_expression) is None
+        ):
+            return None
         return account_resolution_field_node(
             INBOUND_PRODUCER,
             inbound_provider_fact(
-                inbound_environment_id(self._lookup), self.idp_id, self.idp_name, True
+                inbound_environment_id(lookup), self.idp_id, self.idp_name, True
             ),
             self.account_field_name,
         )
