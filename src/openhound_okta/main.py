@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Final, cast
 
 import dlt
 from dlt.common.configuration import inject_section, resolve_configuration
@@ -10,15 +10,23 @@ from openhound.core.collect import CollectContext
 from openhound.core.convert import ConvertContext
 from openhound.core.preproc import PreProcContext
 
+from openhound_okta.auth import CREDENTIALS_SECTIONS, OktaCredentials
 from openhound_okta.lookup import OktaLookup
+from openhound_okta.node_counts import COUNTED_NODE_KINDS, print_projected_nodes
 from openhound_okta.saml_eligibility import configured_saml_group_eligibility_mode
 from openhound_okta.telemetry import TelemetrySettings, build_telemetry
 from openhound_okta.transforms import transforms
-from openhound_okta.utils.auth import CREDENTIALS_SECTIONS, OktaCredentials
 
 app = OpenHound("okta", help="OpenGraph collector for Okta")
 
 _TELEMETRY_CONFIG_PREFIX = "sources.source.okta.telemetry"
+
+_NODE_COUNTS_ONLY_CONFIG_KEY: Final[str] = "sources.source.okta.node_counts_only"
+
+
+def node_counts_only_enabled() -> bool:
+    """Report whether collect should only project the node counts."""
+    return dlt.config.get(_NODE_COUNTS_ONLY_CONFIG_KEY, bool) is True
 
 
 def _telemetry_settings_from_config() -> TelemetrySettings:
@@ -97,6 +105,10 @@ def collect(ctx: CollectContext) -> DltSource:
     """
     from openhound_okta.source import source as okta_source
 
+    # Read the node_counts_only setting from config.toml or its
+    # SOURCES__SOURCE__OKTA__NODE_COUNTS_ONLY environment variable.
+    node_counts_only = node_counts_only_enabled()
+
     telemetry = build_telemetry(
         _telemetry_settings_from_config(),
         collection_output=Path(ctx.pipeline.output_path),
@@ -115,6 +127,13 @@ def collect(ctx: CollectContext) -> DltSource:
             pass
         else:
             telemetry.set_effective_settings(effective_settings)
+    if node_counts_only:
+        # Keep only the resources whose rows become nodes. The deselected ones
+        # (memberships, assignments, factors, ...) only feed edges or node
+        # properties, so their endpoints are never requested.
+        source_method = source_method.with_resources(
+            *(name for name in source_method.resources if name in COUNTED_NODE_KINDS)
+        )
 
     original_run = ctx.pipeline.run
 
@@ -125,6 +144,10 @@ def collect(ctx: CollectContext) -> DltSource:
             telemetry.finish("incomplete", error)
             raise
         telemetry.finish("complete")
+        if node_counts_only:
+            # A run that collected no rows at all has no normalize step.
+            normalized = ctx.pipeline.pipeline.last_trace.last_normalize_info
+            print_projected_nodes(normalized.row_counts if normalized else {})
         return result
 
     ctx.pipeline.run = run_with_telemetry  # type: ignore[method-assign]

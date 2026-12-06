@@ -1,4 +1,5 @@
 import inspect
+import logging
 from types import SimpleNamespace
 
 import dlt
@@ -9,13 +10,13 @@ from openhound_okta.app_names import AppName
 from openhound_okta.models.application_users import ALWAYS_COLLECTED_APP_USERS
 from openhound_okta.models.hybrid_auth import SUPPORTED_HYBRID_AUTH_APPS
 from openhound_okta.oin_routes.registry import OIN_ROUTE_REGISTRY
-from openhound_okta.source import (
-    APPLICATION_USERS_PAGE_SIZE,
+from openhound_okta.resources.applications import (
     app_user_collection_filter,
     application_users,
-    source,
 )
-from openhound_okta.utils.auth import OktaTokenCredentials
+from openhound_okta.source import source
+from openhound_okta.source_context import APPLICATION_USERS_PAGE_SIZE
+from openhound_okta.auth import OktaTokenCredentials
 
 
 def _application(app_id: str, name: str) -> SimpleNamespace:
@@ -136,3 +137,24 @@ def test_source_adds_filter_only_when_collection_is_limited():
     assert isinstance(limited._pipe.steps[0], FilterItem)
     assert limited._pipe.steps[0](_application("0oa_listed", "custom_saml")) is not None
     assert limited._pipe.steps[0](_application("0oa_custom", "custom_saml")) is None
+
+
+def test_source_warns_only_when_collection_is_limited(caplog):
+    logger_name = "openhound_okta.resources.applications"
+    with caplog.at_level(logging.WARNING, logger=logger_name):
+        _application_users_resource()
+    assert not [r for r in caplog.records if "limit_app_user_collection" in r.message]
+
+    with caplog.at_level(logging.WARNING, logger=logger_name):
+        _application_users_resource(
+            limit_app_user_collection=True,
+            app_user_collection_app_ids=["0oa_listed"],
+        )
+    messages = [
+        r.getMessage()
+        for r in caplog.records
+        if "limit_app_user_collection" in r.message
+    ]
+    assert len(messages) == 1
+    assert messages[0].startswith("limit_app_user_collection=true: ")
+    assert "1 listed applications" in messages[0]
