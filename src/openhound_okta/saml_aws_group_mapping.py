@@ -24,6 +24,9 @@ from openhound_okta.saml_aws_account_federation import (
 )
 from openhound_okta.sql_queries import read_sql
 
+APPLICATIONS_SQL: Final[str] = "71_aws_group_mapping_applications.sql"
+APPLICATION_NAMES_SQL: Final[str] = "72_aws_group_mapping_application_names.sql"
+
 AWS_GROUP_MAPPING_PARAMETERIZED_FILES: Final[tuple[str, str, str]] = (
     "75_aws_group_filter_matches.sql",
     "76_insert_aws_group_mapping_plan.sql",
@@ -89,13 +92,11 @@ def aws_group_mapping(con: duckdb.DuckDBPyConnection, schema: str) -> None:
         OSError: A SQL file cannot be read.
     """
     applications: list[tuple[str, str | None]] = con.execute(
-        read_sql("71_aws_group_mapping_applications.sql", schema)
+        read_sql(APPLICATIONS_SQL, schema)
     ).fetchall()
     application_names = frozenset(
         name
-        for (name,) in con.execute(
-            read_sql("72_aws_group_mapping_application_names.sql", schema)
-        ).fetchall()
+        for (name,) in con.execute(read_sql(APPLICATION_NAMES_SQL, schema)).fetchall()
     )
     matcher = partial(group_filter_matches, con, schema)
     groups: list[dict[str, str | None]] = []

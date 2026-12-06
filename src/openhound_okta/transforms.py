@@ -34,10 +34,8 @@ SQL_TRANSFORMS_FILES: Final[tuple[str, ...]] = (
     "70_ensure_aws_source_tables.sql",
     "73_aws_group_mapping_plans.sql",
     "74_aws_group_mapping.sql",
-    "80_aws_role_sources.sql",
-    "81_aws_role_sources_index.sql",
 )
-"""Preprocessing SQL files in execution order.
+"""Preprocessing SQL files to run before the AWS group mapping step.
 
 The 11 and 2x files fill principals_with_admin_roles, one per admin source.
 Okta lets only super admins manage users or groups that hold admin
@@ -51,9 +49,13 @@ failed page, and user_role_assignments is derived from it.
 A resource that yielded no rows leaves no table, so the 05 file first creates
 the admin source tables that are absent. The 70 file provides the
 AWS input tables and views. The 73 and 74 files create the staging tables.
-The per-application group mapping step fills these tables before the 80
-file materializes the Role evidence. The 81 file indexes the result.
 """
+
+AWS_ROLE_SOURCES_FILES: Final[tuple[str, str]] = (
+    "80_aws_role_sources.sql",
+    "81_aws_role_sources_index.sql",
+)
+"""Materialize and index the AWS Role evidence after group mapping."""
 
 
 def ensure_users_id_index(
@@ -125,6 +127,7 @@ def transforms(con: duckdb.DuckDBPyConnection, schema: str = DEFAULT_SCHEMA) -> 
     """
     ensure_users_id_index(con, schema)
     for filename in SQL_TRANSFORMS_FILES:
-        if filename == "80_aws_role_sources.sql":
-            aws_group_mapping(con, schema)
+        con.execute(read_sql(filename, schema))
+    aws_group_mapping(con, schema)
+    for filename in AWS_ROLE_SOURCES_FILES:
         con.execute(read_sql(filename, schema))
