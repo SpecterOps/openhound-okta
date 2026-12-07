@@ -38,19 +38,29 @@ contract](docs/saml-oin-route-evidence.md). The collector prefers explicit
 deployed routes and otherwise fails closed unless a reviewed catalog resolver
 has the complete settings it requires.
 
-## Trusted SAML issuer identity
+## Inbound SAML nodes and edges
 
-Inbound trusted SAML issuer object IDs are scoped by the collecting Okta tenant
-domain and the issuer's byte-exact entity ID. Multiple inbound identity
-providers in one Okta tenant that trust the same issuer therefore share one
-`SAML_Issuer` node, while identical entity IDs observed in different Okta
-tenants remain separate. The entity ID remains available as the semantic value
-for cross-collector correlation.
+The `SAML_*` nodes and edges of an inbound identity provider (Okta as the
+service provider) come from `openhound-saml-producer`. The library gives each
+ID. The service provider node ID comes from the identity provider ID and the
+Okta organization. The issuer ID comes from the entity ID, and the ACS route ID
+comes from the ACS URL and the service provider entity ID. Surrounding
+white space is not part of an issuer or route string. Different Okta tenants
+that see the same issuer or route therefore write the same shared node.
 
-The shared-issuer ID change is additive in BloodHound. Existing IdP-keyed issuer
-nodes and trust edges are not removed immediately by an upload; they age out
-under the instance's normal retention behavior. Operators testing this change
-may purge their BloodHound instance when a clean graph is needed.
+When the collector cannot prove a fact, it leaves the fact out. The
+`SAML_ServiceProvider` node then lists a reason code in `omitted_facts`, and the
+log has one `saml fact problem` line with the identity provider ID. An account
+edge that rests on rows that disagree has `incomplete_reason`
+`conflicting_account_records` and no direct link. No such case stops the
+conversion. The reason codes that start with `okta_` are
+`okta_rule_omitted_unsupported_policy`, `okta_issuer_omitted_invalid_value`,
+`okta_route_omitted_invalid_endpoint`, `okta_route_omitted_missing_row` and
+`okta_rule_omitted_missing_row`.
+
+The library IDs differ from the IDs of earlier collector versions. An upload
+does not remove the earlier nodes. They age out under the normal retention of
+the instance. Operators may purge the instance when a clean graph is needed.
 
 ## SAML attribute values from group expressions
 
