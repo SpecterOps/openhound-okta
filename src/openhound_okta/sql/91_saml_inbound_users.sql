@@ -7,7 +7,11 @@
 CREATE OR REPLACE TABLE __SCHEMA__.saml_inbound_users AS
 WITH rows AS (
     SELECT id, status, json_extract_string(profile, '$.login') AS login
-    FROM __SCHEMA__.users
+    FROM (
+        SELECT * FROM __SCHEMA__.users
+        UNION ALL BY NAME
+        SELECT NULL::VARCHAR AS status, NULL::JSON AS profile WHERE false
+    )
 )
 SELECT id,
        CASE WHEN count(DISTINCT status) + max((status IS NULL)::INT) = 1

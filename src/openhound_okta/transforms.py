@@ -57,11 +57,12 @@ AWS_ROLE_SOURCES_FILES: Final[tuple[str, str]] = (
 )
 """Materialize and index the AWS Role evidence after group mapping."""
 
-SAML_INBOUND_FILES: Final[tuple[str, str]] = (
-    "90_saml_inbound_users.sql",
-    "91_saml_inbound_links.sql",
+SAML_INBOUND_FILES: Final[tuple[str, str, str]] = (
+    "90_ensure_saml_inbound_tables.sql",
+    "91_saml_inbound_users.sql",
+    "92_saml_inbound_links.sql",
 )
-"""Group the user and link rows that the inbound SAML accounts read."""
+"""Complete the inbound SAML tables, then group the user and link rows."""
 
 
 def ensure_users_id_index(
