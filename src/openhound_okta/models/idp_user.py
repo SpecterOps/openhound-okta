@@ -7,13 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from openhound_okta.graph import OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek, nodes as nk
 from openhound_okta.main import app
-from openhound_okta.models.saml import (
-    SamlAccountEdgeProperties,
-    saml_idp_user_identity_evidence,
-    saml_match_source,
-    saml_service_provider_id,
-    normalize_okta_account_state,
-)
 from openhound_okta.utils.entra_tenant import EntraTenantIdResolver
 
 
@@ -52,13 +45,6 @@ class Profile(BaseModel):
             kind=ek.INBOUND_SSO,
             description="User identity via SSO",
             traversable=True,
-        ),
-        EdgeDef(
-            start=nk.SAML_SERVICE_PROVIDER,
-            end=nk.USER,
-            kind=ek.SAML_HAS_ACCOUNT,
-            description="SAML service provider can map assertions to an Okta user account",
-            traversable=False,
         ),
     ],
 )
@@ -112,43 +98,6 @@ class IDPUser(BaseAsset):
         )
 
     @property
-    def _saml_has_account_edge(self):
-        if self.idp_type != "SAML2" or self.idp_protocol_type != "SAML2":
-            return
-        if self.idp_status and self.idp_status != "ACTIVE":
-            return
-
-        evidence = saml_idp_user_identity_evidence(self)
-        if not evidence["match_values"]:
-            return
-        try:
-            lookup = self._lookup
-        except AttributeError:
-            account_state = "unknown"
-        else:
-            account_state = normalize_okta_account_state(lookup.user_status(self.id))
-
-        yield Edge(
-            kind=ek.SAML_HAS_ACCOUNT,
-            start=OktaOwnedEdgePath(
-                value=saml_service_provider_id(self.idp_id), match_by="id"
-            ),
-            end=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            properties=SamlAccountEdgeProperties(
-                traversable=False,
-                match_values=evidence["match_values"],
-                email_match_values=evidence["email_match_values"],
-                entra_object_id_match_values=evidence["entra_object_id_match_values"],
-                scoped_exact_match_values=evidence["scoped_exact_match_values"],
-                source_property=saml_match_source(self.idp_subject_user_name_template),
-                account_state=account_state,
-                direct_binding=True,
-                direct_binding_source="GET /api/v1/idps/{idpId}/users",
-            ),
-        )
-
-    @property
     def edges(self):
         yield from self._identity_provider_for_edge
         yield from self._inbound_sso_edge
-        yield from self._saml_has_account_edge

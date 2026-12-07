@@ -20,16 +20,10 @@ from openhound_okta.models.saml import (
     ACCOUNT_RESOLUTION_PROFILE,
     EMAIL_NAME_ID_FORMAT,
     SAML_CONTRACT_VERSION,
-    SamlAccountResolutionField,
-    SamlAccountResolutionRule,
     SamlAssertionConsumerService,
     SamlClaimMapping,
     SamlFederationProvider,
     SamlIssuer,
-    SamlServiceProviderAssertionConsumerService,
-    SamlServiceProvider,
-    SamlTrustedIssuer,
-    SamlTrustedIssuerProperties,
     normalize_okta_account_state,
     saml_account_resolution_field_row,
     saml_account_resolution_rule_row,
@@ -44,6 +38,13 @@ from openhound_okta.models.saml import (
     saml_sp_acs_rows,
     saml_trusted_issuer_id,
     saml_trusted_issuer_row,
+)
+from openhound_okta.models.saml_inbound import (
+    SamlAccountResolutionField,
+    SamlAccountResolutionRule,
+    SamlServiceProvider,
+    SamlServiceProviderAssertionConsumerService,
+    SamlTrustedIssuer,
 )
 from openhound_okta.saml_aws_account_federation import (
     AwsFederationSettings,

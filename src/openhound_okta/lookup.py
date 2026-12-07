@@ -1,7 +1,8 @@
 import json
 import re
+from collections.abc import Iterator
 from functools import lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlparse
 
 import duckdb
@@ -18,6 +19,40 @@ from openhound_okta.saml_aws_account_federation import (
 from openhound_okta.saml_group_expression import GroupSelector
 
 USER_SAML_CONTEXT_CACHE_MAXSIZE = 128
+
+
+class InboundLinkProfile(NamedTuple):
+    """The profile fields of a user link that give assertion evidence."""
+
+    email: str | None
+    subject_name_id: str | None
+    subject_name_qualifier: str | None
+    ms_object_identifier: str | None
+
+
+class InboundLink(NamedTuple):
+    """One user link of an inbound identity provider.
+
+    The attribute names match the ones that ``saml_idp_user_identity_evidence``
+    reads. ``evidence_conflict`` is set when rows of the link disagree.
+    """
+
+    external_id: str | None
+    idp_url: str | None
+    idp_subject_user_name_template: str | None
+    profile: InboundLinkProfile
+    supports_direct: bool
+    evidence_conflict: bool
+
+
+class InboundAccount(NamedTuple):
+    """One account of an inbound identity provider and its optional link."""
+
+    id: str
+    status: str | None
+    login: str | None
+    login_conflict: bool
+    link: InboundLink | None
 
 
 def _normalize_user_profile(profile: Any) -> dict[str, Any] | None:
@@ -153,37 +188,79 @@ class OktaLookup(LookupManager):
         res = self._find_all_objects(f"""SELECT id FROM {self.schema}.users""")
         return res
 
-    def iter_user_saml_accounts(self):
-        """Stream authoritative Okta account IDs, lifecycle states, and logins."""
+    def iter_inbound_accounts(
+        self, idp_id: str, *, with_rule: bool
+    ) -> Iterator[InboundAccount]:
+        """Stream the accounts of one inbound identity provider, ordered by ID.
 
+        A provider with an account resolution rule reads every user. One
+        without a rule reads only the users that Okta linked to it.
+        """
+        join = "FULL OUTER JOIN" if with_rule else "RIGHT JOIN"
         cursor = self.client.cursor()
         try:
             cursor.execute(
                 f"""
-                SELECT id, status, json_extract_string(profile, '$.login') AS login
-                FROM {self.schema}.users
-                ORDER BY id
-                """
+                SELECT coalesce(u.id, l.id), u.status, u.login,
+                       coalesce(u.login_conflict, false), l.id IS NOT NULL,
+                       l.external_id, l.idp_url, l.idp_subject_user_name_template,
+                       l.email, l.subject_name_id, l.subject_name_qualifier,
+                       l.ms_object_identifier, l.supports_direct, l.evidence_conflict
+                FROM {self.schema}.saml_inbound_users u
+                {join} (
+                    SELECT * FROM {self.schema}.saml_inbound_links WHERE idp_id = ?
+                ) l ON u.id = l.id
+                ORDER BY 1
+                """,
+                [idp_id],
             )
             while rows := cursor.fetchmany(1000):
-                yield from rows
+                for account_id, status, login, login_conflict, linked, *link in rows:
+                    yield InboundAccount(
+                        account_id,
+                        status,
+                        login,
+                        login_conflict,
+                        InboundLink(
+                            *link[:3],
+                            InboundLinkProfile(*link[3:7]),
+                            *link[7:],
+                        )
+                        if linked
+                        else None,
+                    )
         finally:
             cursor.close()
 
     @lru_cache
-    def directly_linked_saml_account_ids(self, idp_id: str) -> frozenset[str]:
-        """Return native Okta accounts already linked to one inbound IdP."""
+    def saml_trusted_issuer(self, issuer_id: str) -> str | None:
+        """Return the entity ID of a collected inbound issuer row, if any."""
+        return self._find_single_object(
+            f"SELECT entity_id FROM {self.schema}.saml_trusted_issuers WHERE id = ?",
+            [issuer_id],
+        )
 
-        rows = self._find_all_objects(
+    @lru_cache
+    def saml_account_resolution_expression(self, rule_id: str) -> str | None:
+        """Return the expression of a collected inbound rule row, if any."""
+        return self._find_single_object(
+            f"SELECT expression FROM {self.schema}.saml_account_resolution_rules "
+            "WHERE id = ?",
+            [rule_id],
+        )
+
+    def saml_sp_routes(self, idp_id: str) -> list[tuple[Any, ...]]:
+        """Return the distinct route rows of one inbound identity provider."""
+        return self._find_all_objects(
             f"""
-            SELECT id
-            FROM {self.schema}.identity_provider_users
-            WHERE idp_id = ?
+            SELECT DISTINCT id, acs_url, sp_entity_id, binding, "index", is_default,
+                            route_source
+            FROM {self.schema}.saml_sp_assertion_consumer_services
+            WHERE app_id = ?
             ORDER BY id
             """,
             [idp_id],
         )
-        return frozenset(account_id for (account_id,) in rows)
 
     @lru_cache
     def user_status(self, user_id: str) -> str | None:
