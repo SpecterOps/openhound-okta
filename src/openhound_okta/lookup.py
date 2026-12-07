@@ -70,7 +70,6 @@ class OktaLookup(LookupManager):
         self.schema = schema
         self.client = client
         self.tenant_domain: str | None = None
-        self._claimed: set[str] = set()
         self._user_saml_context_cache: dict[
             str, tuple[str | None, dict[str, Any] | None]
         ] = {}
@@ -254,13 +253,6 @@ class OktaLookup(LookupManager):
                     )
         finally:
             cursor.close()
-
-    def first_use(self, key: str) -> bool:
-        """Claim a key once per conversion, so that repeated rows write one object."""
-        if key in self._claimed:
-            return False
-        self._claimed.add(key)
-        return True
 
     @lru_cache
     def provider_rows_disagree(self, idp_id: str) -> bool:

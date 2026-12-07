@@ -58,9 +58,10 @@ conversion. The reason codes that start with `okta_` are
 `okta_route_omitted_invalid_endpoint`, `okta_route_omitted_missing_row`,
 `okta_rule_omitted_missing_row` and `okta_provider_evidence_repeated_rows`.
 The last code is for an identity provider that the collection saved twice with
-different values. The collector then writes the service provider node one time,
-with its identity only and this code, and writes no edge for it. Identical
-repeated rows give one node and one set of edges, with no code.
+different values. The collector then writes the service provider node with its
+identity only and this code, and writes no edge for it. Identical repeated rows
+write the same node and edges more than once. The collector does not handle
+this case, and a real collection does not give it.
 
 The library IDs differ from the IDs of earlier collector versions. An upload
 does not remove the earlier nodes. They age out under the normal retention of
