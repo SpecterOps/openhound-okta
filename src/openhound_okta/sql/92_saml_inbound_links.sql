@@ -3,16 +3,6 @@
 -- When the evidence of the rows disagrees, evidence_conflict is set and the
 -- convert phase uses no value of the link. The externalId key of the API is
 -- the external_id column, because dlt folds it to snake case when it loads.
--- The columns that a collection may not have are added as NULL.
-CREATE TABLE IF NOT EXISTS __SCHEMA__.identity_provider_users (id VARCHAR, idp_id VARCHAR);
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS external_id VARCHAR;
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS profile JSON;
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS idp_url VARCHAR;
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS idp_type VARCHAR;
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS idp_protocol_type VARCHAR;
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS idp_status VARCHAR;
-ALTER TABLE __SCHEMA__.identity_provider_users ADD COLUMN IF NOT EXISTS idp_subject_user_name_template VARCHAR;
-
 CREATE OR REPLACE TABLE __SCHEMA__.saml_inbound_links AS
 WITH rows AS (
     SELECT idp_id, id, external_id, idp_url,
@@ -23,7 +13,14 @@ WITH rows AS (
            json_extract_string(profile, '$.msObjectIdentifier') AS ms_object_identifier,
            coalesce(idp_type = 'SAML2' AND idp_protocol_type = 'SAML2'
                     AND (idp_status IS NULL OR idp_status = 'ACTIVE'), false) AS supports_direct
-    FROM __SCHEMA__.identity_provider_users
+    FROM (
+        SELECT * FROM __SCHEMA__.identity_provider_users
+        UNION ALL BY NAME
+        SELECT NULL::VARCHAR AS external_id, NULL::JSON AS profile, NULL::VARCHAR AS idp_url,
+               NULL::VARCHAR AS idp_type, NULL::VARCHAR AS idp_protocol_type,
+               NULL::VARCHAR AS idp_status, NULL::VARCHAR AS idp_subject_user_name_template
+        WHERE false
+    )
 )
 SELECT idp_id, id,
        min(external_id) AS external_id, min(email) AS email,

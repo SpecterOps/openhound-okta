@@ -22,6 +22,7 @@ from openhound_saml_producer import (
     ROUTE_OMITTED_CONFLICTING_PROPERTIES,
     RULE_OMITTED_UNKNOWN_EXPRESSION,
     AccountFact,
+    BuildWarning,
     IssuerFact,
     Producer,
     RouteFact,
@@ -295,11 +296,7 @@ class InboundFacts:
             routes=(),
             accounts=facts,
         )
-        for warning in warnings:
-            # Every batch lacks some field values, and Okta has more account
-            # states than the contract. Neither is a problem of the data.
-            if warning.code not in _QUIET_WARNINGS:
-                log_build_warning(logger, warning)
+        _log_warnings(warnings)
         for edge in edges:
             if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE:
                 yield edge
@@ -310,6 +307,17 @@ class InboundFacts:
 _QUIET_WARNINGS = frozenset(
     {WarningCode.RULE_FIELD_HAS_NO_ACCOUNT_VALUES, WarningCode.ACCOUNT_STATE_UNKNOWN}
 )
+
+
+def _log_warnings(warnings: Iterable[BuildWarning]) -> None:
+    """Log the library's warnings, except two that are not problems of the data.
+
+    Each call sees only one batch of accounts, so a field can lack values in it.
+    Okta also has more account states than the contract, so many accounts warn.
+    """
+    for warning in warnings:
+        if warning.code not in _QUIET_WARNINGS:
+            log_build_warning(logger, warning)
 
 
 def account_fact(account: InboundAccount, *, with_rule: bool) -> AccountFact | None:
@@ -489,8 +497,7 @@ class SamlServiceProvider(BaseAsset):
             trusted_issuer=facts.issuer,
             routes=facts.routes,
         )
-        for warning in warnings:
-            log_build_warning(logger, warning)
+        _log_warnings(warnings)
         yield from edges
         yield from facts.account_edges(_lookup(self))
 

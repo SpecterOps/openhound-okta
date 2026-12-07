@@ -255,7 +255,7 @@ class OktaLookup(LookupManager):
             f"""
             SELECT DISTINCT id, acs_url, sp_entity_id, binding, "index", is_default,
                             route_source
-            FROM {self.schema}.saml_sp_assertion_consumer_services
+            FROM {self.schema}.saml_inbound_routes
             WHERE app_id = ?
             ORDER BY id
             """,
