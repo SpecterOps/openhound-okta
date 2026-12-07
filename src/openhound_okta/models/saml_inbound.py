@@ -154,7 +154,7 @@ class InboundFacts:
     def __init__(self, lookup: OktaLookup, row: "SamlServiceProvider") -> None:
         self.idp_id = row.idp_id
         self.omitted: list[str] = []
-        # Rows of one IdP that disagree prove nothing: write its identity only.
+        # Saved rows of one IdP that disagree prove nothing: write its identity.
         self.repeated = lookup.provider_rows_disagree(row.idp_id)
         if self.repeated:
             self._omit(row.idp_id, PROVIDER_EVIDENCE_REPEATED_ROWS)
@@ -391,11 +391,6 @@ def account_fact(account: InboundAccount, *, with_rule: bool) -> AccountFact | N
     )
 
 
-def once(lookup: OktaLookup, node: SamlNode) -> SamlNode | None:
-    """Return a node the first time its ID is seen, so repeated rows write it once."""
-    return node if lookup.first_use(node.id) else None
-
-
 class _InboundAsset(BaseAsset):
     """Base of the inbound assets. Their lookup is the one of this source."""
 
@@ -419,13 +414,10 @@ class SamlTrustedIssuer(_InboundAsset):
         # A blank issuer has no node. The provider row names the omission.
         if not usable(self.entity_id):
             return None
-        return once(
-            self._lookup,
-            issuer_node(
-                INBOUND_PRODUCER,
-                environment_id(self._lookup),
-                IssuerFact(entity_id=self.entity_id),
-            ),
+        return issuer_node(
+            INBOUND_PRODUCER,
+            environment_id(self._lookup),
+            IssuerFact(entity_id=self.entity_id),
         )
 
     @property
@@ -445,13 +437,10 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
     def as_node(self) -> SamlNode | None:
         if not (usable(self.acs_url) and usable(self.sp_entity_id)):
             return None
-        return once(
-            self._lookup,
-            acs_node(
-                INBOUND_PRODUCER,
-                environment_id(self._lookup),
-                RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
-            ),
+        return acs_node(
+            INBOUND_PRODUCER,
+            environment_id(self._lookup),
+            RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
         )
 
     @property
@@ -489,22 +478,17 @@ class SamlServiceProvider(_InboundAsset):
     enabled: bool
 
     @cached_property
-    def _facts(self) -> InboundFacts | None:
-        """The facts of the first saved row of the IdP. A repeat writes nothing."""
-        first = self._lookup.first_use(f"provider:{self.idp_id}")
-        return InboundFacts(self._lookup, self) if first else None
+    def _facts(self) -> InboundFacts:
+        return InboundFacts(self._lookup, self)
 
     @property
-    def as_node(self) -> SamlNode | None:
-        facts = self._facts
-        return (
-            service_provider_node(INBOUND_PRODUCER, facts.provider) if facts else None
-        )
+    def as_node(self) -> SamlNode:
+        return service_provider_node(INBOUND_PRODUCER, self._facts.provider)
 
     @property
     def edges(self) -> Iterator[Edge]:
         facts = self._facts
-        if facts is None or facts.repeated:
+        if facts.repeated:
             return
         edges, warnings = service_provider_edges(
             INBOUND_PRODUCER,
@@ -546,10 +530,7 @@ class SamlAccountResolutionRule(_InboundAsset):
         fact = provider_fact(
             self._lookup, self.idp_id, self.idp_name, assertion_field=field
         )
-        return once(
-            self._lookup,
-            account_resolution_rule_node(INBOUND_PRODUCER, fact, fact.rules[0]),
-        )
+        return account_resolution_rule_node(INBOUND_PRODUCER, fact, fact.rules[0])
 
     @property
     def edges(self) -> Iterable[Edge]:
@@ -582,13 +563,10 @@ class SamlAccountResolutionField(_InboundAsset):
             or lookup.provider_rows_disagree(self.idp_id)
         ):
             return None
-        return once(
-            lookup,
-            account_resolution_field_node(
-                INBOUND_PRODUCER,
-                provider_fact(lookup, self.idp_id, self.idp_name),
-                self.account_field_name,
-            ),
+        return account_resolution_field_node(
+            INBOUND_PRODUCER,
+            provider_fact(lookup, self.idp_id, self.idp_name),
+            self.account_field_name,
         )
 
     @property
