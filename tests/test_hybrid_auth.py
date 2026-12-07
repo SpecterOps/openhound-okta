@@ -47,7 +47,9 @@ def test_hybrid_application_edge_kind_matches_oktahound(
     app_name, sign_on_mode, is_service, expected_kind
 ):
     assert (
-        hybrid_application_edge_kind(app_name, sign_on_mode, is_service=is_service)
+        hybrid_application_edge_kind(
+            app_name, sign_on_mode, is_service=is_service
+        )
         == expected_kind
     )
 

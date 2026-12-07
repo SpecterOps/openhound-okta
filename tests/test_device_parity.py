@@ -61,7 +61,10 @@ def test_device_graph_ids_use_udid_when_available():
         device_graph_id("okta-device-1", "hardware-uuid-1", "example.okta.com")
         == "hardware-uuid-1@example.okta.com"
     )
-    assert device_graph_id("okta-device-1", None, "example.okta.com") == "okta-device-1"
+    assert (
+        device_graph_id("okta-device-1", None, "example.okta.com")
+        == "okta-device-1"
+    )
 
 
 def test_device_edges_use_graph_id():
