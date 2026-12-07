@@ -64,19 +64,42 @@ def _without_none(value: Any) -> Any:
 
 
 def _convert(
-    tmp_path: Path, rows: Rows, idp: Any = None
+    tmp_path: Path,
+    rows: Rows,
+    idp: Any = None,
+    *,
+    others: tuple[Any, ...] = (),
+    repeated: Rows | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Run the inbound SQL and the inbound assets over collected rows."""
-    idp = idp or _identity_provider(policy=_automatic_username_policy())
-    sp_row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
+    """Run the inbound SQL and the inbound assets over collected rows.
+
+    `rows` replaces a table of the first IdP. `others` are more IdPs. `repeated`
+    adds saved rows to a table, as a collection that read a row twice would.
+    """
+    idps = [idp or _identity_provider(policy=_automatic_username_policy()), *others]
     tables: Rows = {
         "organization": [{"id": "00o_example"}],
-        "saml_trusted_issuers": [saml_trusted_issuer_row(idp, TEST_TENANT_DOMAIN)],
-        "saml_account_resolution_rules": [saml_account_resolution_rule_row(idp)],
-        "saml_sp_assertion_consumer_services": saml_sp_acs_rows(idp),
+        "saml_service_providers": [
+            saml_service_provider_row(i, TEST_TENANT_DOMAIN) for i in idps
+        ],
+        "saml_trusted_issuers": [
+            saml_trusted_issuer_row(i, TEST_TENANT_DOMAIN) for i in idps
+        ],
+        "saml_account_resolution_rules": [
+            saml_account_resolution_rule_row(i) for i in idps
+        ],
+        "saml_account_resolution_fields": [
+            saml_account_resolution_field_row(i) for i in idps
+        ],
+        "saml_sp_assertion_consumer_services": [
+            row for i in idps for row in saml_sp_acs_rows(i)
+        ],
     } | rows
+    for name, extra in (repeated or {}).items():
+        tables[name] = [*tables[name], *extra]
     con = duckdb.connect()
     con.execute("CREATE SCHEMA okta")
+    tmp_path.mkdir(exist_ok=True)
     for name, records in tables.items():
         records = [record for record in records if record]
         if records:
@@ -93,25 +116,19 @@ def _convert(
     lookup = OktaLookup(con)
 
     assets = [
-        SamlServiceProvider.model_validate(sp_row),
-        *(
-            SamlTrustedIssuer.model_validate(row)
-            for row in tables["saml_trusted_issuers"]
-            if row
-        ),
-        *(
-            SamlServiceProviderAssertionConsumerService.model_validate(row)
-            for row in tables["saml_sp_assertion_consumer_services"]
-            if row
-        ),
-        *(
-            asset.model_validate(row)
-            for asset, row in (
-                (SamlAccountResolutionRule, saml_account_resolution_rule_row(idp)),
-                (SamlAccountResolutionField, saml_account_resolution_field_row(idp)),
-            )
-            if row
-        ),
+        asset.model_validate(row)
+        for asset, table in (
+            (SamlServiceProvider, "saml_service_providers"),
+            (SamlTrustedIssuer, "saml_trusted_issuers"),
+            (
+                SamlServiceProviderAssertionConsumerService,
+                "saml_sp_assertion_consumer_services",
+            ),
+            (SamlAccountResolutionRule, "saml_account_resolution_rules"),
+            (SamlAccountResolutionField, "saml_account_resolution_fields"),
+        )
+        for row in tables[table]
+        if row
     ]
     nodes, edges = [], []
     for asset in assets:
@@ -278,3 +295,58 @@ def test_routes_that_disagree_about_one_endpoint_are_omitted(tmp_path: Path) -> 
 
     assert "route_omitted_conflicting_properties" in _provider(nodes)["omitted_facts"]
     assert "SAML_HasAssertionConsumerService" not in {e["kind"] for e in edges}
+
+
+def test_repeated_provider_rows_write_one_object(tmp_path: Path) -> None:
+    first = _identity_provider(policy=_automatic_username_policy())
+    other = _identity_provider(
+        id="0oa_other",
+        name="Other IdP",
+        policy=_automatic_username_policy(),
+        _links={"acs": {"href": "https://example.okta.test/sso/saml2/0oa_other"}},
+    )
+    users = {"users": [_user("00u_b", "b@example.test")]}
+    copy = {
+        "saml_trusted_issuers": [saml_trusted_issuer_row(first, TEST_TENANT_DOMAIN)],
+        "saml_account_resolution_rules": [saml_account_resolution_rule_row(first)],
+        "saml_account_resolution_fields": [saml_account_resolution_field_row(first)],
+        "saml_sp_assertion_consumer_services": saml_sp_acs_rows(first),
+    }
+    row = saml_service_provider_row(first, TEST_TENANT_DOMAIN)
+
+    # Identical rows give one complete provider and no mark.
+    nodes, edges = _convert(
+        tmp_path / "same",
+        users,
+        first,
+        others=(other,),
+        repeated=copy | {"saml_service_providers": [row]},
+    )
+    providers = [n for n in nodes if "SAML_ServiceProvider" in n["kinds"]]
+    assert len(providers) == 2
+    assert not any("omitted_facts" in p["properties"] for p in providers)
+    assert len([n for n in nodes if "SAML_AccountResolutionRule" in n["kinds"]]) == 2
+
+    # Rows that disagree give the identity only, no edge, and no rule or field.
+    nodes, edges = _convert(
+        tmp_path / "differ",
+        users,
+        first,
+        others=(other,),
+        repeated=copy | {"saml_service_providers": [{**row, "idp_name": "Renamed"}]},
+    )
+    marked = next(
+        n for n in nodes if n["properties"].get("native_object_id") == "0oa_idp"
+    )
+    assert marked["properties"]["omitted_facts"] == [
+        "okta_provider_evidence_repeated_rows"
+    ]
+    assert not [
+        e for e in edges if marked["id"] in (e["start"]["value"], e["end"]["value"])
+    ]
+    assert len([n for n in nodes if "SAML_AccountResolutionRule" in n["kinds"]]) == 1
+    complete = next(
+        n for n in nodes if n["properties"].get("native_object_id") == "0oa_other"
+    )
+    assert "omitted_facts" not in complete["properties"]
+    assert any(e["start"]["value"] == complete["id"] for e in edges)
