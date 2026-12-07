@@ -107,7 +107,8 @@ class ApiToken(BaseAsset):
                 expires_at=self.expires_at,
                 last_updated=self.last_updated,
                 network_connection=self.network.get("connection")
-                if self.network and isinstance(self.network.get("connection"), str)
+                if self.network
+                and isinstance(self.network.get("connection"), str)
                 else None,
                 token_window=token_window_timespan(self.token_window),
                 environmentid=self._lookup.org_id(),
