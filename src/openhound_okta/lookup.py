@@ -215,19 +215,41 @@ class OktaLookup(LookupManager):
                 [idp_id],
             )
             while rows := cursor.fetchmany(1000):
-                for account_id, status, login, login_conflict, linked, *link in rows:
-                    yield InboundAccount(
-                        account_id,
-                        status,
-                        login,
-                        login_conflict,
+                for (
+                    account_id,
+                    status,
+                    login,
+                    login_conflict,
+                    linked,
+                    external_id,
+                    idp_url,
+                    template,
+                    email,
+                    subject_name_id,
+                    subject_name_qualifier,
+                    ms_object_identifier,
+                    supports_direct,
+                    evidence_conflict,
+                ) in rows:
+                    link = (
                         InboundLink(
-                            *link[:3],
-                            InboundLinkProfile(*link[3:7]),
-                            *link[7:],
+                            external_id,
+                            idp_url,
+                            template,
+                            InboundLinkProfile(
+                                email,
+                                subject_name_id,
+                                subject_name_qualifier,
+                                ms_object_identifier,
+                            ),
+                            supports_direct,
+                            evidence_conflict,
                         )
                         if linked
-                        else None,
+                        else None
+                    )
+                    yield InboundAccount(
+                        account_id, status, login, login_conflict, link
                     )
         finally:
             cursor.close()

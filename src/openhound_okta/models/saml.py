@@ -999,10 +999,6 @@ def saml_application_identity_evidence(
     }
 
 
-def saml_idp_user_match_values(idp_user: Any) -> list[str]:
-    return saml_idp_user_identity_evidence(idp_user)["match_values"]
-
-
 def saml_idp_user_identity_evidence(idp_user: Any) -> dict[str, list[str]]:
     """Preserve values from Okta's native resolved inbound-IdP user link."""
 
