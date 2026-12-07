@@ -48,7 +48,8 @@ WITH apps AS (
     GROUP BY m.app_id, c.user_id
 ), assigned_unproven AS (
     SELECT DISTINCT a.app_id FROM assigned a
-    JOIN proof p ON p.group_id = a.group_id WHERE NOT p.proven
+    LEFT JOIN proof p ON p.group_id = a.group_id
+    WHERE NOT COALESCE(p.proven, FALSE)
 ), mapped_unproven AS (
     SELECT DISTINCT m.app_id FROM mapped m
     JOIN proof p ON p.group_id = m.group_id WHERE NOT p.proven
