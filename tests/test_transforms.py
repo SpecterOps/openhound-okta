@@ -315,6 +315,37 @@ def test_sql_transforms_succeed_with_fixtures() -> None:
                 )
 
 
+def test_aws_role_sources_mark_missing_assigned_group_as_unproven() -> None:
+    """Mark each user on the affected app when its assigned group is missing."""
+    with duckdb.connect(":memory:") as connection:
+        _create_users_table(connection)
+        connection.execute("""
+            CREATE TABLE okta.groups (id VARCHAR, _embedded JSON);
+            INSERT INTO okta.groups VALUES ('known', '{"stats":{"usersCount":0}}');
+            CREATE TABLE okta.applications (id VARCHAR, name VARCHAR);
+            INSERT INTO okta.applications VALUES
+                ('affected', 'amazon_aws'), ('control', 'amazon_aws');
+            CREATE TABLE okta.application_users (id VARCHAR, app_id VARCHAR);
+            INSERT INTO okta.application_users VALUES
+                ('user-1', 'affected'), ('user-2', 'affected'), ('user-1', 'control');
+            CREATE TABLE okta.group_assigned_apps (id VARCHAR, group_id VARCHAR);
+            INSERT INTO okta.group_assigned_apps VALUES
+                ('affected', 'missing'), ('control', 'known');
+        """)
+
+        transforms_module.transforms(connection)
+
+        assert connection.execute("""
+            SELECT app_id, user_id, assigned, assigned_unproven, mapped_unproven
+            FROM okta.aws_role_sources
+            ORDER BY app_id, user_id
+        """).fetchall() == [
+            ("affected", "user-1", None, True, False),
+            ("affected", "user-2", None, True, False),
+            ("control", "user-1", None, False, False),
+        ]
+
+
 def test_group_mapping_isolates_a_pattern_rejected_by_duckdb() -> None:
     """A rejected application filter leaves the other app's mapping intact."""
     common = {
