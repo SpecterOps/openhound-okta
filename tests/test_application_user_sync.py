@@ -35,7 +35,9 @@ def make_application_user(
 
 def sync_edges(app_user):
     return [
-        edge for edge in app_user.edges if edge.kind in {ek.USER_PUSH, ek.USER_PULL}
+        edge
+        for edge in app_user.edges
+        if edge.kind in {ek.USER_PUSH, ek.USER_PULL}
     ]
 
 
@@ -83,7 +85,9 @@ def test_user_sync_direction_matches_oktahound_heuristics(
         ("okta_atspoke_sso", "GROUP"),
     ],
 )
-def test_outbound_sync_edges_are_suppressed_for_ignored_builtin_apps(app_name, scope):
+def test_outbound_sync_edges_are_suppressed_for_ignored_builtin_apps(
+    app_name, scope
+):
     app_user = make_application_user(app_name=app_name, scope=scope)
 
     assert sync_edges(app_user) == []
@@ -106,7 +110,9 @@ def test_unsynchronized_app_users_do_not_emit_user_push_or_pull_edges():
         (["PUSH_PASSWORD_UPDATES"], {"initialStatus": "ACTIVE"}),
     ],
 )
-def test_org2org_missing_external_id_skips_direct_sync_edges(app_features, profile):
+def test_org2org_missing_external_id_skips_direct_sync_edges(
+    app_features, profile
+):
     app_user = make_application_user(
         app_name="okta_org2org",
         scope="USER",
@@ -115,7 +121,9 @@ def test_org2org_missing_external_id_skips_direct_sync_edges(app_features, profi
     )
 
     direct_sync_edges = [
-        edge for edge in app_user.edges if edge.kind in {ek.USER_SYNC, ek.PASSWORD_SYNC}
+        edge
+        for edge in app_user.edges
+        if edge.kind in {ek.USER_SYNC, ek.PASSWORD_SYNC}
     ]
 
     assert direct_sync_edges == []
