@@ -70,6 +70,7 @@ class OktaLookup(LookupManager):
         self.schema = schema
         self.client = client
         self.tenant_domain: str | None = None
+        self._claimed: set[str] = set()
         self._user_saml_context_cache: dict[
             str, tuple[str | None, dict[str, Any] | None]
         ] = {}
@@ -253,6 +254,23 @@ class OktaLookup(LookupManager):
                     )
         finally:
             cursor.close()
+
+    def first_use(self, key: str) -> bool:
+        """Claim a key once per conversion, so that repeated rows write one object."""
+        if key in self._claimed:
+            return False
+        self._claimed.add(key)
+        return True
+
+    @lru_cache
+    def provider_rows_disagree(self, idp_id: str) -> bool:
+        """Tell whether the saved rows of one inbound IdP are not all equal."""
+        rows = self._find_all_objects(
+            f"SELECT DISTINCT COLUMNS(c -> NOT starts_with(c, '_dlt_')) "
+            f"FROM {self.schema}.saml_service_providers WHERE idp_id = ?",
+            [idp_id],
+        )
+        return len(rows) > 1
 
     @lru_cache
     def saml_trusted_issuer(self, issuer_id: str) -> str | None:

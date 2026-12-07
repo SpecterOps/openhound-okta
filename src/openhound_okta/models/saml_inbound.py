@@ -82,6 +82,7 @@ ACCOUNT_BATCH_SIZE = 500
 # Codes that the library has no standard value for. The prefix is the one that
 # the producer registered for this extension.
 ISSUER_OMITTED_INVALID_VALUE = "okta_issuer_omitted_invalid_value"
+PROVIDER_EVIDENCE_REPEATED_ROWS = "okta_provider_evidence_repeated_rows"
 ROUTE_OMITTED_INVALID_ENDPOINT = "okta_route_omitted_invalid_endpoint"
 ROUTE_OMITTED_MISSING_ROW = "okta_route_omitted_missing_row"
 RULE_OMITTED_MISSING_ROW = "okta_rule_omitted_missing_row"
@@ -125,7 +126,7 @@ def provider_fact(
     idp_id: str,
     name: str,
     *,
-    enabled: bool = True,
+    enabled: bool | None = True,
     entity_id: str | None = None,
     assertion_field: str | None = None,
     idp_type: str | None = None,
@@ -153,6 +154,15 @@ class InboundFacts:
     def __init__(self, lookup: OktaLookup, row: "SamlServiceProvider") -> None:
         self.idp_id = row.idp_id
         self.omitted: list[str] = []
+        # Rows of one IdP that disagree prove nothing: write its identity only.
+        self.repeated = lookup.provider_rows_disagree(row.idp_id)
+        if self.repeated:
+            self._omit(row.idp_id, PROVIDER_EVIDENCE_REPEATED_ROWS)
+            self.issuer, self.routes = None, []
+            self.provider = provider_fact(
+                lookup, row.idp_id, row.idp_id, enabled=None, omitted=self.omitted
+            )
+            return
         self.issuer = self._issuer(lookup, row)
         assertion_field = self._rule(lookup, row)
         self.routes = self._routes(lookup, row)
@@ -381,6 +391,11 @@ def account_fact(account: InboundAccount, *, with_rule: bool) -> AccountFact | N
     )
 
 
+def once(lookup: OktaLookup, node: SamlNode) -> SamlNode | None:
+    """Return a node the first time its ID is seen, so repeated rows write it once."""
+    return node if lookup.first_use(node.id) else None
+
+
 class _InboundAsset(BaseAsset):
     """Base of the inbound assets. Their lookup is the one of this source."""
 
@@ -404,10 +419,13 @@ class SamlTrustedIssuer(_InboundAsset):
         # A blank issuer has no node. The provider row names the omission.
         if not usable(self.entity_id):
             return None
-        return issuer_node(
-            INBOUND_PRODUCER,
-            environment_id(self._lookup),
-            IssuerFact(entity_id=self.entity_id),
+        return once(
+            self._lookup,
+            issuer_node(
+                INBOUND_PRODUCER,
+                environment_id(self._lookup),
+                IssuerFact(entity_id=self.entity_id),
+            ),
         )
 
     @property
@@ -427,10 +445,13 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
     def as_node(self) -> SamlNode | None:
         if not (usable(self.acs_url) and usable(self.sp_entity_id)):
             return None
-        return acs_node(
-            INBOUND_PRODUCER,
-            environment_id(self._lookup),
-            RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
+        return once(
+            self._lookup,
+            acs_node(
+                INBOUND_PRODUCER,
+                environment_id(self._lookup),
+                RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
+            ),
         )
 
     @property
@@ -468,16 +489,23 @@ class SamlServiceProvider(_InboundAsset):
     enabled: bool
 
     @cached_property
-    def _facts(self) -> InboundFacts:
-        return InboundFacts(self._lookup, self)
+    def _facts(self) -> InboundFacts | None:
+        """The facts of the first saved row of the IdP. A repeat writes nothing."""
+        first = self._lookup.first_use(f"provider:{self.idp_id}")
+        return InboundFacts(self._lookup, self) if first else None
 
     @property
-    def as_node(self) -> SamlNode:
-        return service_provider_node(INBOUND_PRODUCER, self._facts.provider)
+    def as_node(self) -> SamlNode | None:
+        facts = self._facts
+        return (
+            service_provider_node(INBOUND_PRODUCER, facts.provider) if facts else None
+        )
 
     @property
     def edges(self) -> Iterator[Edge]:
         facts = self._facts
+        if facts is None or facts.repeated:
+            return
         edges, warnings = service_provider_edges(
             INBOUND_PRODUCER,
             facts.provider,
@@ -512,12 +540,16 @@ class SamlAccountResolutionRule(_InboundAsset):
     def as_node(self) -> SamlNode | None:
         # A rule that the collector cannot name has no node. The provider row
         # names the omission.
-        if (field := inbound_assertion_field(self.expression)) is None:
+        field = inbound_assertion_field(self.expression)
+        if field is None or self._lookup.provider_rows_disagree(self.idp_id):
             return None
         fact = provider_fact(
             self._lookup, self.idp_id, self.idp_name, assertion_field=field
         )
-        return account_resolution_rule_node(INBOUND_PRODUCER, fact, fact.rules[0])
+        return once(
+            self._lookup,
+            account_resolution_rule_node(INBOUND_PRODUCER, fact, fact.rules[0]),
+        )
 
     @property
     def edges(self) -> Iterable[Edge]:
@@ -544,12 +576,19 @@ class SamlAccountResolutionField(_InboundAsset):
         expression = lookup.saml_account_resolution_expression(
             saml_account_resolution_rule_id(self.idp_id)
         )
-        if expression is None or inbound_assertion_field(expression) is None:
+        if (
+            expression is None
+            or inbound_assertion_field(expression) is None
+            or lookup.provider_rows_disagree(self.idp_id)
+        ):
             return None
-        return account_resolution_field_node(
-            INBOUND_PRODUCER,
-            provider_fact(lookup, self.idp_id, self.idp_name),
-            self.account_field_name,
+        return once(
+            lookup,
+            account_resolution_field_node(
+                INBOUND_PRODUCER,
+                provider_fact(lookup, self.idp_id, self.idp_name),
+                self.account_field_name,
+            ),
         )
 
     @property
