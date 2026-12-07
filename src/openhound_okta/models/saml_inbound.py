@@ -14,7 +14,7 @@ from itertools import batched
 from typing import cast
 
 from openhound.core.asset import BaseAsset
-from openhound.core.models.entries_dataclass import Edge
+from openhound.core.models.entries_dataclass import Edge, EdgePath
 from openhound_saml_producer import (
     CONFLICTING_ACCOUNT_RECORDS,
     ISSUER_OMITTED_MISSING_ROW,
@@ -141,7 +141,7 @@ def provider_fact(
     idp_id: str,
     name: str,
     *,
-    enabled: bool | None = True,
+    enabled: bool = True,
     entity_id: str | None = None,
     assertion_field: str | None = None,
     idp_type: str | None = None,
@@ -264,10 +264,6 @@ class InboundFacts:
 
     def account_edges(self, lookup: OktaLookup) -> Iterator[Edge]:
         """Stream the account edges of the provider, one batch at a time."""
-        # Unknown enablement lets the correlator keep a conditional route. Give
-        # it no account, so that it has no sign-in path.
-        if self.provider.enabled is None:
-            return
         accounts = lookup.iter_inbound_accounts(
             self.idp_id, with_rule=bool(self.provider.rules)
         )
@@ -300,7 +296,11 @@ class InboundFacts:
         for edge in edges:
             if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE:
                 yield edge
-            elif edge.kind == ek.SAML_HAS_ACCOUNT and edge.end.value not in login_only:
+            elif (
+                edge.kind == ek.SAML_HAS_ACCOUNT
+                and isinstance(edge.end, EdgePath)
+                and edge.end.value not in login_only
+            ):
                 yield edge
 
 
