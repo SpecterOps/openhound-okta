@@ -1,0 +1,5 @@
+[
+  {"resource_set_id": "rs-1", "role_id": "role-1", "assignee_id": "user-admin"},
+  {"resource_set_id": "rs-1", "role_id": "role-1", "assignee_id": "group-admin"},
+  {"resource_set_id": "rs-1", "role_id": "role-1", "assignee_id": "client-admin"}
+]

@@ -1,0 +1,4 @@
+[
+  {"id": "user-admin", "group_id": "group-admin", "group_has_admin_privilege": true},
+  {"id": "normal", "group_id": "normal", "group_has_admin_privilege": false}
+]

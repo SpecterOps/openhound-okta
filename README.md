@@ -332,6 +332,29 @@ application. Skipped applications keep their nodes, group-based assignment edges
 application-level hybrid edges, but lose the edges derived from individual user assignments:
 direct user `Okta_AppAssignment`, sync, and user-specific hybrid sign-on edges.
 
+## Estimating the node count
+
+To estimate how many nodes a full collection would add to BloodHound without running one, set
+`node_counts_only = true` under `[sources.source.okta]` in `.dlt/config.toml`, or set the
+`SOURCES__SOURCE__OKTA__NODE_COUNTS_ONLY=true` environment variable, and run the collect command
+from the CLI:
+
+```bash
+openhound collect okta ./node-count
+```
+
+The collector then requests only the resources that become nodes and prints the number of rows
+collected for each node kind that has any, followed by an `Estimated node count:` total line.
+Group memberships, application user and group assignments, MFA factors, role assignments,
+resource-set members, policy mappings, and identity-provider users are not requested, which removes
+most of the collection time in large organizations. The same credentials and Okta permissions as a
+full collection are needed.
+
+The result is an estimate. Role assignment nodes are not counted, and several identity providers
+that trust the same SAML issuer are counted once each. The output directory holds a partial
+collection without the data that edges are built from, so do not convert it into a graph, and do
+not enable the setting for the scheduler.
+
 ## Optional collection performance telemetry
 
 Collection telemetry is disabled by default. When enabled in `config.toml`, it

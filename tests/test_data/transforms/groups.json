@@ -1,0 +1,4 @@
+[
+  {"id": "group-admin", "_embedded": {"stats": {"hasAdminPrivilege": true}}},
+  {"id": "normal", "_embedded": {"stats": {"hasAdminPrivilege": false}}}
+]

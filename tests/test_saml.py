@@ -55,7 +55,9 @@ from openhound_okta.saml_aws_account_federation import (
     plan_group_mapping,
     role_value,
 )
-from openhound_okta.transforms import aws_role_sources, group_filter_matches
+from openhound_okta.saml_aws_group_mapping import group_filter_matches
+from openhound_okta.sql_queries import read_sql
+from openhound_okta.transforms import transforms
 from openhound_okta.saml_eligibility import SAML_V0_4_CONTRACT_VERSION
 from openhound_okta.saml_group_expression import parse_fixed_value, parse_group_tests
 from openhound_okta.oin_routes import registry as oin_route_registry
@@ -3071,6 +3073,7 @@ def _plan(settings: AwsFederationSettings, groups: list[GroupRef], app_names=())
                 "INSERT INTO okta.applications VALUES (?, ?)",
                 [source["id"], group.source_app_name],
             )
+    connection.execute(read_sql("70_ensure_aws_source_tables.sql", "okta"))
     return plan_group_mapping(
         settings,
         frozenset(app_names),
@@ -3267,7 +3270,7 @@ def _aws_user(
         "groups (id VARCHAR, profile JSON, _embedded JSON, type VARCHAR"
         + ("" if "groups.source" in omit else ", source JSON")
         + ")",
-        "group_memberships (id VARCHAR, group_id VARCHAR)",
+        "group_memberships (id VARCHAR, group_id VARCHAR, group_has_admin_privilege BOOLEAN)",
         "applications (id VARCHAR, name VARCHAR, settings JSON)",
         "application_users (id VARCHAR, app_id VARCHAR)",
         "group_assigned_apps (id VARCHAR, group_id VARCHAR, assignment_profile JSON)",
@@ -3300,12 +3303,13 @@ def _aws_user(
     if "group_memberships" not in omit:
         for group_id in memberships:
             connection.execute(
-                "INSERT INTO okta.group_memberships VALUES ('00u_saml_user', ?)",
+                "INSERT INTO okta.group_memberships (id, group_id) VALUES ('00u_saml_user', ?)",
                 [group_id],
             )
         for group_id in other_members:
             connection.execute(
-                "INSERT INTO okta.group_memberships VALUES ('00u_other', ?)", [group_id]
+                "INSERT INTO okta.group_memberships (id, group_id) VALUES ('00u_other', ?)",
+                [group_id],
             )
     if "group_assigned_apps" not in omit:
         for group_id, assignment_profile in assignment_profiles:
@@ -3329,7 +3333,7 @@ def _aws_user(
                 )
             ],
         )
-    aws_role_sources(connection)
+    transforms(connection)
     user = _application_user(
         app_name="amazon_aws",
         app_status="ACTIVE",

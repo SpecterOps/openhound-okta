@@ -1,13 +1,14 @@
 from dataclasses import asdict
+import logging
 from typing import cast
 
 import pytest
 
 from openhound_okta.models import PrivilegedUser, User
 from openhound_okta.models.user import UserProperties
-from openhound_okta.source import (
-    ClientPool,
-    SourceContext,
+from openhound_okta.client import ClientPool
+from openhound_okta.source_context import SourceContext
+from openhound_okta.resources.identities import (
     admin_group_member_factors,
     admin_group_members,
     user_factor_rows,
@@ -394,7 +395,7 @@ def test_factor_writers_replace_the_shared_table() -> None:
 def test_source_wires_factor_collection_by_mode() -> None:
     """Default covers the users listing; limited mode uses the two admin streams."""
     from openhound_okta.source import source
-    from openhound_okta.utils.auth import OktaTokenCredentials
+    from openhound_okta.auth import OktaTokenCredentials
 
     def credentials() -> OktaTokenCredentials:
         return OktaTokenCredentials(
@@ -412,6 +413,30 @@ def test_source_wires_factor_collection_by_mode() -> None:
     assert limited.resources["user_factors"]._pipe.parent.name == "privileged_users"
     assert clone._pipe.parent.name == "group_memberships"
     assert clone.table_name == "user_factors"
+
+
+def test_limit_user_mfa_collection_is_logged_as_warning(caplog) -> None:
+    from openhound_okta.auth import OktaTokenCredentials
+    from openhound_okta.source import source
+
+    credentials = OktaTokenCredentials(
+        base_url="https://example.okta.test", token="test-token"
+    )
+    logger_name = "openhound_okta.resources.identities"
+
+    with caplog.at_level(logging.WARNING, logger=logger_name):
+        source(credentials=credentials)
+    assert not [r for r in caplog.records if "limit_user_mfa_collection" in r.message]
+
+    with caplog.at_level(logging.WARNING, logger=logger_name):
+        source(credentials=credentials, limit_user_mfa_collection=True)
+    messages = [
+        r.getMessage()
+        for r in caplog.records
+        if "limit_user_mfa_collection" in r.message
+    ]
+    assert len(messages) == 1
+    assert messages[0].startswith("limit_user_mfa_collection=true: ")
 
 
 def test_per_user_requests_share_one_family_distinct_from_the_listing() -> None:
@@ -482,7 +507,7 @@ def test_chained_factor_extraction_paginates_each_member_list_once() -> None:
     from dlt.common.schema import Schema
     from dlt.extract import DltSource
 
-    from openhound_okta.source import group_memberships, groups
+    from openhound_okta.resources.identities import group_memberships, groups
 
     pool = FactorStubPool(
         groups=[
@@ -605,7 +630,7 @@ def test_factor_pipeline_loads_one_deduplicated_replaced_snapshot(tmp_path) -> N
     import duckdb
 
     from openhound_okta.lookup import OktaLookup
-    from openhound_okta.source import (
+    from openhound_okta.resources.identities import (
         group_memberships,
         groups,
         privileged_users,
@@ -735,7 +760,7 @@ def test_full_factor_collection_covers_every_listed_user(tmp_path) -> None:
     import duckdb
 
     from openhound_okta.lookup import OktaLookup
-    from openhound_okta.source import users
+    from openhound_okta.resources.identities import users
 
     db_path = str(tmp_path / "collected.duckdb")
     pool = PipelineStubPool(
