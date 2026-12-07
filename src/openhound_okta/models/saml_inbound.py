@@ -11,7 +11,6 @@ import logging
 from collections.abc import Iterable, Iterator
 from functools import cached_property
 from itertools import batched
-from typing import cast
 
 from openhound.core.asset import BaseAsset
 from openhound.core.models.entries_dataclass import Edge, EdgePath
@@ -37,13 +36,10 @@ from openhound_saml_producer.account_resolution import render_rule
 from openhound_saml_producer.contract import (
     AccountField,
     AssertionField,
-    ConditionTemplate,
     NodeKind,
 )
 from openhound_saml_producer.facts import (
     AccountFieldFact,
-    AccountResolutionCondition,
-    AccountResolutionRuleFact,
 )
 from openhound_saml_producer.identity import shared_acs_id
 from openhound_saml_producer.shared import acs_node, issuer_node
@@ -53,7 +49,7 @@ from openhound_saml_producer.sp import (
     service_provider_edges,
     service_provider_node,
 )
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, PrivateAttr
 
 from openhound_okta.graph import SAML_SOURCE_KIND, OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek
@@ -62,6 +58,7 @@ from openhound_okta.lookup import InboundAccount, OktaLookup
 from openhound_okta.main import app
 from openhound_okta.models.saml import (
     SamlAssertionConsumerService,
+    inbound_rule,
     normalize_okta_account_state,
     saml_account_resolution_rule_id,
     saml_idp_user_identity_evidence,
@@ -113,19 +110,6 @@ def usable(value: str) -> bool:
     The library also rejects a line feed, so one bad row cannot stop a run.
     """
     return bool(value.strip()) and "\n" not in value
-
-
-def inbound_rule(assertion_field: str) -> AccountResolutionRuleFact:
-    """Return the one rule that Okta proves: an assertion value equals the login."""
-    return AccountResolutionRuleFact(
-        conditions=(
-            AccountResolutionCondition(
-                template=ConditionTemplate.COMMON_TO_ACCOUNT_FIELD,
-                assertion_field=assertion_field,
-                account_name="login",
-            ),
-        )
-    )
 
 
 def inbound_assertion_field(expression: str) -> str | None:
@@ -397,15 +381,17 @@ def account_fact(account: InboundAccount, *, with_rule: bool) -> AccountFact | N
     )
 
 
-def _lookup(asset: BaseAsset) -> OktaLookup:
-    """Return the lookup that OpenHound attached to a converted row."""
-    return cast(OktaLookup, asset._lookup)  # noqa: SLF001
+class _InboundAsset(BaseAsset):
+    """Base of the inbound assets. Their lookup is the one of this source."""
+
+    # Typed as in role_assignment.py: OpenHound sets it when it converts a row.
+    _lookup: OktaLookup = PrivateAttr()
 
 
 @app.asset(
     node=NODE_DEFS[NodeKind.ISSUER],
 )
-class SamlTrustedIssuer(BaseAsset):
+class SamlTrustedIssuer(_InboundAsset):
     """Row of an issuer that an inbound IdP trusts. The node is shared."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -420,7 +406,7 @@ class SamlTrustedIssuer(BaseAsset):
             return None
         return issuer_node(
             INBOUND_PRODUCER,
-            environment_id(_lookup(self)),
+            environment_id(self._lookup),
             IssuerFact(entity_id=self.entity_id),
         )
 
@@ -435,13 +421,15 @@ class SamlTrustedIssuer(BaseAsset):
 class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
     """Row of an ACS route of an inbound IdP. The node is shared."""
 
+    _lookup: OktaLookup = PrivateAttr()
+
     @property
     def as_node(self) -> SamlNode | None:
         if not (usable(self.acs_url) and usable(self.sp_entity_id)):
             return None
         return acs_node(
             INBOUND_PRODUCER,
-            environment_id(_lookup(self)),
+            environment_id(self._lookup),
             RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
         )
 
@@ -456,7 +444,7 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
         NodeKind.SERVICE_PROVIDER, native_kind=nk.IDP, account_kinds=[nk.USER]
     ),
 )
-class SamlServiceProvider(BaseAsset):
+class SamlServiceProvider(_InboundAsset):
     """The service provider that an inbound Okta IdP implements.
 
     This asset writes every edge of the provider: its issuer, its routes, its
@@ -481,7 +469,7 @@ class SamlServiceProvider(BaseAsset):
 
     @cached_property
     def _facts(self) -> InboundFacts:
-        return InboundFacts(_lookup(self), self)
+        return InboundFacts(self._lookup, self)
 
     @property
     def as_node(self) -> SamlNode:
@@ -499,14 +487,14 @@ class SamlServiceProvider(BaseAsset):
         )
         _log_warnings(warnings)
         yield from edges
-        yield from facts.account_edges(_lookup(self))
+        yield from facts.account_edges(self._lookup)
 
 
 @app.asset(
     node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE],
     edges=edge_defs(NodeKind.ACCOUNT_RESOLUTION_RULE, native_kind=nk.IDP),
 )
-class SamlAccountResolutionRule(BaseAsset):
+class SamlAccountResolutionRule(_InboundAsset):
     """Row of the account resolution rule of an inbound IdP.
 
     The provider asset writes the edges of the rule.
@@ -527,7 +515,7 @@ class SamlAccountResolutionRule(BaseAsset):
         if (field := inbound_assertion_field(self.expression)) is None:
             return None
         fact = provider_fact(
-            _lookup(self), self.idp_id, self.idp_name, assertion_field=field
+            self._lookup, self.idp_id, self.idp_name, assertion_field=field
         )
         return account_resolution_rule_node(INBOUND_PRODUCER, fact, fact.rules[0])
 
@@ -539,7 +527,7 @@ class SamlAccountResolutionRule(BaseAsset):
 @app.asset(
     node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_FIELD],
 )
-class SamlAccountResolutionField(BaseAsset):
+class SamlAccountResolutionField(_InboundAsset):
     """Row of the login field that the rule of an inbound IdP reads."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -552,7 +540,7 @@ class SamlAccountResolutionField(BaseAsset):
     @property
     def as_node(self) -> SamlNode | None:
         # The field belongs to the rule that the provider proves.
-        lookup = _lookup(self)
+        lookup = self._lookup
         expression = lookup.saml_account_resolution_expression(
             saml_account_resolution_rule_id(self.idp_id)
         )
