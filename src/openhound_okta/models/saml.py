@@ -10,6 +10,12 @@ from uuid import UUID
 
 from openhound.core.asset import BaseAsset, EdgeDef, NodeDef
 from openhound.core.models.entries_dataclass import Edge, EdgeProperties
+from openhound_saml_producer.account_resolution import render_rule
+from openhound_saml_producer.contract import ConditionTemplate
+from openhound_saml_producer.facts import (
+    AccountResolutionCondition,
+    AccountResolutionRuleFact,
+)
 from pydantic import ConfigDict, Field, model_validator
 
 from openhound_okta.graph import OktaOwnedEdgePath, OktaNode, OktaNodeProperties
@@ -1109,6 +1115,23 @@ def normalize_okta_account_state(status: Any) -> str:
     }.get(native_status, "unknown")
 
 
+def inbound_rule(assertion_field: str) -> AccountResolutionRuleFact:
+    """Return the one rule that Okta proves: an assertion value equals the login.
+
+    Collection stores its rendered text, and conversion builds the rule node
+    from the same fact, so the two cannot differ.
+    """
+    return AccountResolutionRuleFact(
+        conditions=(
+            AccountResolutionCondition(
+                template=ConditionTemplate.COMMON_TO_ACCOUNT_FIELD,
+                assertion_field=assertion_field,
+                account_name="login",
+            ),
+        )
+    )
+
+
 @dataclass(frozen=True)
 class _AccountResolutionEvidence:
     assertion_field: str | None = None
@@ -1179,18 +1202,11 @@ def _account_resolution_evidence(identity_provider) -> _AccountResolutionEvidenc
         return _AccountResolutionEvidence(diagnostics=tuple(diagnostics))
 
     assert assertion_field is not None
-    assertion_label = {
-        "email_match_values": "email value",
-        "scoped_exact_match_values": "route-scoped exact value",
-    }[assertion_field]
+    rendered = render_rule(inbound_rule(assertion_field).conditions)
     return _AccountResolutionEvidence(
         assertion_field=assertion_field,
-        expression=(
-            'account.fields.exists(field, field.name == "login" && '
-            f"assertion.{assertion_field}.exists(value, value in "
-            "field.match_values))"
-        ),
-        summary=f'Any assertion {assertion_label} exactly matches account field "login"',
+        expression=rendered.expression,
+        summary=rendered.summary,
     )
 
 
