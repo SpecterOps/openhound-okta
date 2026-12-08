@@ -494,6 +494,19 @@ class SamlServiceProvider(_InboundAsset):
         yield from facts.account_edges(self._lookup)
 
 
+def _proven_rule_field(lookup: OktaLookup, idp_id: str) -> str | None:
+    """Return the assertion field of the one rule that the saved rows prove.
+
+    The rule node and the field node exist only when this gives a field.
+    """
+    if lookup.provider_rows_disagree(idp_id):
+        return None
+    expressions = lookup.saml_account_resolution_expressions(
+        saml_account_resolution_rule_id(idp_id)
+    )
+    return inbound_assertion_field(expressions[0]) if len(expressions) == 1 else None
+
+
 @app.asset(node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE])
 class SamlAccountResolutionRule(_InboundAsset):
     """Row of the account resolution rule of an inbound IdP.
@@ -513,12 +526,8 @@ class SamlAccountResolutionRule(_InboundAsset):
     def as_node(self) -> SamlNode | None:
         # A rule that the collector cannot name has no node. The provider row
         # names the omission.
-        field = inbound_assertion_field(self.expression)
-        if (
-            field is None
-            or len(self._lookup.saml_account_resolution_expressions(self.id)) != 1
-            or self._lookup.provider_rows_disagree(self.idp_id)
-        ):
+        field = _proven_rule_field(self._lookup, self.idp_id)
+        if field is None:
             return None
         fact = provider_fact(
             self._lookup, self.idp_id, self.idp_name, assertion_field=field
@@ -547,14 +556,7 @@ class SamlAccountResolutionField(_InboundAsset):
     def as_node(self) -> SamlNode | None:
         # The field belongs to the rule that the provider proves.
         lookup = self._lookup
-        expressions = lookup.saml_account_resolution_expressions(
-            saml_account_resolution_rule_id(self.idp_id)
-        )
-        if (
-            len(expressions) != 1
-            or inbound_assertion_field(expressions[0]) is None
-            or lookup.provider_rows_disagree(self.idp_id)
-        ):
+        if _proven_rule_field(lookup, self.idp_id) is None:
             return None
         return account_resolution_field_node(
             INBOUND_PRODUCER,

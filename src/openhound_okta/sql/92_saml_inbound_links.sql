@@ -5,12 +5,16 @@
 -- the external_id column, because dlt folds it to snake case when it loads.
 CREATE OR REPLACE TABLE __SCHEMA__.saml_inbound_links AS
 WITH rows AS (
-    SELECT idp_id, id, external_id, idp_url,
-           idp_subject_user_name_template,
-           json_extract_string(profile, '$.email') AS email,
-           json_extract_string(profile, '$.subjectNameId') AS subject_name_id,
-           json_extract_string(profile, '$.subjectNameQualifier') AS subject_name_qualifier,
-           json_extract_string(profile, '$.msObjectIdentifier') AS ms_object_identifier,
+    -- The evidence is every value that the convert phase reads from a link. It
+    -- is one struct, so a value cannot be read without being compared.
+    SELECT idp_id, id,
+           {'external_id': external_id,
+            'email': json_extract_string(profile, '$.email'),
+            'subject_name_id': json_extract_string(profile, '$.subjectNameId'),
+            'subject_name_qualifier': json_extract_string(profile, '$.subjectNameQualifier'),
+            'ms_object_identifier': json_extract_string(profile, '$.msObjectIdentifier'),
+            'idp_url': idp_url,
+            'idp_subject_user_name_template': idp_subject_user_name_template} AS evidence,
            coalesce(idp_type = 'SAML2' AND idp_protocol_type = 'SAML2'
                     AND (idp_status IS NULL OR idp_status = 'ACTIVE'), false) AS supports_direct
     FROM (
@@ -22,20 +26,10 @@ WITH rows AS (
         WHERE false
     )
 )
-SELECT idp_id, id,
-       min(external_id) AS external_id, min(email) AS email,
-       min(subject_name_id) AS subject_name_id,
-       min(subject_name_qualifier) AS subject_name_qualifier,
-       min(ms_object_identifier) AS ms_object_identifier,
-       min(idp_url) AS idp_url, min(idp_subject_user_name_template) AS idp_subject_user_name_template,
+-- The columns are the fields of the smallest evidence. The evidence disagrees
+-- when the smallest and the largest differ.
+SELECT idp_id, id, unnest(min(evidence)),
        bool_and(supports_direct) AS supports_direct,
-       -- The evidence disagrees when the smallest and the largest tuple differ.
-       -- The URL and the template decide how the convert phase reads the values.
-       min((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier,
-            idp_url, idp_subject_user_name_template))
-         IS DISTINCT FROM
-       max((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier,
-            idp_url, idp_subject_user_name_template))
-         AS evidence_conflict
+       min(evidence) IS DISTINCT FROM max(evidence) AS evidence_conflict
 FROM rows
 GROUP BY idp_id, id;
