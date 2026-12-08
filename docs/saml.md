@@ -1,0 +1,168 @@
+# SAML nodes and edges
+
+This page describes the `SAML_*` nodes and edges that `openhound-okta` writes.
+For the SAML routes of catalog integrations, see the [OIN route evidence and
+resolver contract](saml-oin-route-evidence.md).
+
+## Inbound SAML nodes and edges
+
+The `SAML_*` nodes and edges of an inbound identity provider (Okta as the
+service provider) come from `openhound-saml-producer`. The library gives each
+ID. The service provider node ID comes from the identity provider ID and the
+Okta organization. The issuer ID comes from the entity ID, and the ACS route ID
+comes from the ACS URL and the service provider entity ID. Surrounding
+white space is not part of an issuer or route string. Different Okta tenants
+that see the same issuer or route therefore write the same shared node.
+
+When the collector cannot prove a fact, it leaves the fact out. The
+`SAML_ServiceProvider` node then lists a reason code in `omitted_facts`, and the
+log has one `saml fact problem` line with the identity provider ID. An account
+edge whose provider link rows disagree has `incomplete_reason`
+`conflicting_account_records` and no direct link. Login rows that disagree put
+that reason on the login value edge. The account edge then keeps the direct
+link that an agreeing provider link proves, and has the reason only when it has
+no match value. No such case stops the
+conversion. The reason codes that start with `okta_` are
+`okta_rule_omitted_unsupported_policy`, `okta_issuer_omitted_invalid_value`,
+`okta_route_omitted_invalid_endpoint`, `okta_route_omitted_missing_row`,
+`okta_rule_omitted_missing_row`, `okta_rule_omitted_conflicting_rows` and
+`okta_provider_evidence_repeated_rows`.
+The last code is for an identity provider that the collection saved twice with
+different values. The collector then writes the service provider node with its
+identity only and this code, and writes no edge for it. Identical repeated rows
+write the same node and edges more than once. The collector does not handle
+this case, and a real collection does not give it.
+
+The library IDs differ from the IDs of earlier collector versions. An upload
+does not remove the earlier nodes. They age out under the normal retention of
+the instance. Operators may purge the instance when a clean graph is needed.
+
+## SAML attribute values from group expressions
+
+A SAML attribute statement can list expressions that each test one group and
+give one or more fixed values. Okta can use these expressions to supply the
+AWS `Role` attribute.
+The producer writes the values of each user as one `SAML_HasClaimValue` edge
+on the claim mapping. The values are the union of the tests that pass for
+that user.
+
+Use one of these forms for all the group tests in the statement. Use
+double-quoted literals with no quote or backslash in the text.
+
+```text
+isMemberOfGroupName("<group name>") ? "<value>" : null
+isMemberOfGroup("<group ID>") ? {"<value>"} : {}
+isMemberOfGroupName("<group name>") ? {"<first value>", "<second value>"} : {}
+```
+
+These are the single-group functions in the [Okta Expression Language group
+functions](https://developer.okta.com/docs/reference/okta-expression-language/#group-functions).
+
+Okta shows the array literal `{"This", "is", " a ", "test"}` and calls
+`{}` an “empty list.” The AWS guide confirms that SAML can carry multiple
+roles. Sources checked 2026-12-04. [Okta array syntax](https://developer.okta.com/docs/reference/okta-expression-language/#array-functions),
+[Okta empty lists](https://developer.okta.com/docs/reference/okta-expression-language/#constants-and-operators),
+and [Okta AWS integration guide](https://help.okta.com/en-us/Content/Topics/DeploymentGuides/AWS/aws-about-integration.htm).
+
+The range uses the list form so a nonmember's test returns no values. The
+range source records that this Okta app writes an empty `AttributeValue`
+when a test returns `null`. [Range commit be8a7dd5](https://github.com/SpecterOps/GlobalTechRange/commit/be8a7dd5)
+and [sign-in evidence in #1056](https://github.com/SpecterOps/GlobalTechRange/issues/1056).
+
+An expression that is only one double-quoted literal, such as `"<value>"`,
+gives every eligible user that value. The value is the exact text between the
+quotes. The text must not be empty and must not contain a quote or backslash.
+This form has no group test, so `incomplete` is `false` for each eligible user.
+
+The result for each user depends on the group tests:
+
+| State | `match_values` | `incomplete` |
+| --- | --- | --- |
+| Every test passes | The values of all tests | `false` |
+| One or more tests fail in the string form for the AWS `Role` attribute in a custom app | The values of the tests that pass, if any | `true` |
+| One or more tests fail in the list form or for another attribute | The values of the tests that pass, if any | `false` |
+| The result is unknown | Empty | `true` |
+
+For the exact attribute name `https://aws.amazon.com/SAML/Attributes/Role`,
+a failed string test gives the reason `okta_null_clause_gives_empty_value`.
+The AWS Console and AWS STS refused a response that had both an empty
+`Role` value and a valid pair. The collector keeps the passing values as
+raw evidence and leaves `canonical_match_values` empty. The correlator
+has no proven `Role` value from which it can give an AWS role path.
+A different service provider can also refuse an empty value. The collector
+has evidence for AWS `Role` only. [Sign-in results in #1572](https://github.com/SpecterOps/GlobalTechRange/issues/1572#issuecomment-7414148677).
+
+The result is unknown, and no value is written, for every other form: a chain
+where the first match wins, `isMemberOfAnyGroup` with several IDs, the name
+prefix, contains, and regular expression functions, `&&` and `||`, a constant
+joined to a field or function, and any other text. It is also unknown when a
+name test matches two groups or differs from the group name only in letter
+case, because Okta does not document the case rule. One unknown test makes the whole result unknown, even when another
+test passes. A test of a group that no collected group matches is false.
+
+Membership is proven for a group only when the number of collected members
+equals the member count (`_embedded.stats.usersCount`) that Okta reports for the
+group. When the counts differ or either is missing, the test is unknown.
+
+The `namespace` of the Okta attribute statement is kept as the NameFormat of the
+claim mapping.
+
+## SAML Role values of the AWS Account Federation application
+
+The Okta application "AWS Account Federation" (`name` = `amazon_aws`, sign-on
+mode SAML 2.0) gives the `Role` attribute from its own settings, not from an
+attribute statement. The producer adds a claim mapping for `Role` and one for
+`RoleSessionName` to this application. It then writes one `SAML_HasClaimValue`
+edge for each user and mapping. The sources of each rule are in the SAML
+contract guide, section 11, "Okta: the settings of the AWS Account Federation
+application" (`docs/openhound-saml-contract-guide.md` in `saml-og-research`).
+The work item is `SpecterOps/saml-og-research#88`.
+
+- **Roles on an assignment.** The roles are `samlRoles` in the profile of the
+  application user, or `role` if the list is empty. With `joinAllRoles`, the
+  `samlRoles` of each group assignment of the user are added. A value is one
+  provider ARN and one role ARN, joined by a comma. The provider is
+  `identityProviderArn`. The role ARN has the partition and account of
+  `identityProviderArn` and the role name.
+- **Group mapping** (`useGroupMapping`). The App Filter selects the groups
+  that Okta can test: `okta` selects Okta groups, and an application name
+  selects the groups of that application. The `preproc` step runs the Group
+  Filter in DuckDB (RE2), one time for each application, and writes the groups
+  that give a value and the groups of each user to the table
+  `aws_role_sources`. The Group Filter must use only ASCII syntax with the same
+  meaning in Java and RE2: literals, character classes, `\w`, `\d`, `\s`,
+  `\S`, the quantifiers `?`, `*`, `+` and `{n,m}`, groups, alternatives, and the
+  anchors `^` and `$`. It must have the groups `(?{{role}}` and
+  `(?{{accountid}}` one time each. Each group name is tested four ways: the
+  full name or a part of it, with and without letter case. The Role Value
+  Pattern must give one provider ARN and one role ARN.
+- **`RoleSessionName`.** The value is always empty and incomplete. A custom
+  `RoleSessionName` statement on this application is kept and is also
+  incomplete.
+
+A custom attribute statement for `Role` on this application is also read, as
+for other applications. Its value gets the roles from the settings added and is
+incomplete.
+
+Okta does not document seven items (the record, "Not documented"). Each value
+that depends on one of them has `incomplete` set to `true` and one
+`incomplete_reason`. At this time every role from an assignment depends on item
+1, so each such value is incomplete. When more than one reason applies, the
+first in this table is written.
+
+| `incomplete_reason` | The value is incomplete because |
+| --- | --- |
+| `role_source_conflict` | The application also has a custom `Role` attribute statement (Issue rule 1). |
+| `role_source_precedence_unproven` | The user has values from assignment roles and from group mapping. Okta does not document which wins (item 2). |
+| `app_filter_empty_unproven` | The App Filter is empty. Okta does not document what this means (item 5). |
+| `app_filter_unmapped` | The App Filter names no collected application, or a group that can match has no known source: a built-in group, or an application group whose source application is not collected (Issue rule 3, step 1). |
+| `group_filter_unsupported` | The Group Filter is missing, has syntax outside the shared set (a character that is not ASCII is outside it), does not have exactly the two named groups, repeats a group that holds a quantifier or an alternative (such as `(\w+)+`), or DuckDB does not accept it. It also breaks a size limit: at most 512 characters, group nesting at most 8, repeat counts at most 3 digits, and no `-` that makes a range with `\w`, `\d`, `\s` or `\S` in a class (Issue rule 3, step 2). |
+| `group_filter_match_unproven` | A group name matches in some of the four ways and not in others, or a match leaves `role` or `accountid` empty or unset. Okta does not document the match rule (item 3). It also applies when DuckDB and Java can differ for the name: the name has U+212A or U+017F (RE2 folds them with `k` and `s`), or it ends in a line end and the filter has `$`. |
+| `role_value_pattern_unsupported` | The Role Value Pattern lacks `${accountid}` or `${role}`, or its result is not one provider ARN and one role ARN (Issue rule 3, step 4). |
+| `group_mapping_scope_unproven` | A group that gives a value has no assignment to this application. Okta does not say if it tests all groups of the user or only assigned groups (item 4). The value is complete only for assigned groups. |
+| `group_membership_incomplete` | The collected members of a group that decides the value are not complete, or the group data is not available (Issue rule 2, step 5). |
+| `group_role_default_unproven` | Under Join all roles, a group of the user has a `role` and no `samlRoles`. Okta does not document its default role (Issue rule 2, step 3; not one of the seven items). |
+| `identity_provider_arn_unusable` | `identityProviderArn` is missing or is not a SAML provider ARN without a comma in its name (Issue rule 2, step 5). |
+| `role_name_not_plain` | A role name, on a user or a group, is not text or not a plain IAM role name, for example a name from the old setting Connected Accounts IDs (item 7). |
+| `role_pair_rule_unproven` | The value has a pair made from a role name on an assignment (item 1). |
+| `role_session_name_source_unproven` | The source of the `RoleSessionName` value is not documented (item 6). |

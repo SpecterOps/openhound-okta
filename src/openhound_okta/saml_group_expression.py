@@ -13,7 +13,7 @@ One quoted constant gives every eligible user that value::
 
     "arn:...:role/admin,arn:...:saml-provider/okta"
 
-The parser accepts only these forms (see the README section on SAML attribute
+The parser accepts only these forms (see `docs/saml.md`, section SAML attribute
 values from group expressions). They are not an Okta Expression Language evaluator:
 every other text is refused so that the caller can mark the claim value
 incomplete.
