@@ -326,7 +326,7 @@
       }
     },
     {
-      "name": "transient_nameid_remains_explanatory_only",
+      "name": "transient_nameid_is_unsafe_evidence",
       "source_profile": {
         "login": "alice.saml@example.test",
         "email": "alice.saml@example.test"
@@ -345,7 +345,7 @@
         }
       ],
       "expected": {
-        "match_values": [],
+        "match_values": ["alice.saml@example.test"],
         "email_match_values": [],
         "scoped_exact_match_values": [],
         "incomplete_match_value_fields": [],

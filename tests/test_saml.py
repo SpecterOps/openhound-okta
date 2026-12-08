@@ -7,6 +7,9 @@ from typing import Any
 import duckdb
 import pytest
 
+from openhound_saml_producer.contract import NodeKind
+from openhound_saml_producer.identity import owned_id
+
 from openhound_okta.lookup import USER_SAML_CONTEXT_CACHE_MAXSIZE, OktaLookup
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
@@ -17,14 +20,9 @@ from openhound_okta.models.idp_user import IDPUser
 from openhound_okta.models.saml import (
     EMAIL_NAME_ID_FORMAT,
     SAML_CONTRACT_VERSION,
-    SamlAssertionConsumerService,
-    SamlClaimMapping,
-    SamlFederationProvider,
-    SamlIssuer,
     saml_account_resolution_field_row,
     saml_account_resolution_rule_row,
     saml_acs_rows,
-    saml_application_match_values,
     saml_claim_mapping_rows,
     saml_federation_provider_row,
     saml_issuer_row,
@@ -37,6 +35,12 @@ from openhound_okta.models.saml import (
 from openhound_okta.models.saml_inbound import (
     SamlServiceProviderAssertionConsumerService,
     SamlTrustedIssuer,
+)
+from openhound_okta.models.saml_outbound import (
+    SamlAssertionConsumerService,
+    SamlClaimMapping,
+    SamlFederationProvider,
+    SamlIssuer,
 )
 from openhound_okta.saml_aws_account_federation import (
     AwsFederationSettings,
@@ -68,6 +72,11 @@ from openhound_okta.oin_routes.validators import present_string
 
 
 TEST_TENANT_DOMAIN = "example.okta.test"
+
+
+def claim_mapping_id(row_id: str) -> str:
+    """Return the ID that the library gives the claim mapping of a saved row."""
+    return owned_id("okta", "00O_EXAMPLE", NodeKind.CLAIM_MAPPING, row_id)
 
 
 def _application(**overrides) -> Application:
@@ -107,6 +116,28 @@ class _ApplicationLookup:
 
     def application_domain_sid(self, app_id: str) -> None:
         return None
+
+
+def _provider(app: Application, tmp_path: Path) -> SamlFederationProvider:
+    """Return the provider asset of an application, over the lookup of its rows."""
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA okta")
+    con.execute("CREATE TABLE okta.organization AS SELECT '00o_example' AS id")
+    tables = {
+        "saml_issuers": [saml_issuer_row(app)],
+        "saml_assertion_consumer_services": saml_acs_rows(app),
+    }
+    for name, records in tables.items():
+        if records := [record for record in records if record]:
+            path = tmp_path / f"{name}.jsonl"
+            path.write_text("\n".join(map(json.dumps, records)), encoding="utf-8")
+            con.execute(
+                f"CREATE TABLE okta.{name} AS SELECT * FROM read_json('{path}')"
+            )
+    con.execute(read_sql("93_ensure_saml_outbound_tables.sql", "okta"))
+    provider = SamlFederationProvider.model_validate(saml_federation_provider_row(app))
+    provider._lookup = OktaLookup(con)
+    return provider
 
 
 def test_application_node_emits_native_idp_id_when_present() -> None:
@@ -246,28 +277,20 @@ class _SamlLookup:
         self.status = status
         self.source_profile = source_profile
         self.claim_mappings = claim_mappings
-        self.user_saml_context_calls = 0
-        self.user_status_calls = 0
-        self.user_profile_calls = 0
-
-    def user_status(self, user_id: str) -> str | None:
-        assert user_id in {"00u_okta_user", "00u_saml_user"}
-        self.user_status_calls += 1
-        return self.status
-
-    def user_profile(self, user_id: str) -> dict | None:
-        assert user_id == "00u_saml_user"
-        self.user_profile_calls += 1
-        return self.source_profile
 
     def user_saml_context(self, user_id: str) -> tuple[str | None, dict | None] | None:
         assert user_id == "00u_saml_user"
-        self.user_saml_context_calls += 1
         return self.status, self.source_profile
 
     def saml_claim_mappings(self, app_id: str) -> tuple[dict, ...]:
         assert app_id == "0oa_saml"
         return self.claim_mappings
+
+    def org_id(self) -> str:
+        return "00o_example"
+
+    def user_group_membership(self, user_id: str, selector: str, group: str) -> None:
+        return None
 
 
 def _claim_mapping(index: int, **overrides) -> dict:
@@ -325,10 +348,6 @@ def test_saml_lookup_reads_source_profile_and_ordered_claim_mappings() -> None:
 
     lookup = OktaLookup(connection)
 
-    assert lookup.user_profile("00u_saml_user") == {
-        "login": "Alice.Login",
-        "custom": "C-1",
-    }
     assert lookup.user_saml_context("00u_saml_user") == (
         "ACTIVE",
         {"login": "Alice.Login", "custom": "C-1"},
@@ -341,8 +360,6 @@ def test_saml_lookup_reads_source_profile_and_ordered_claim_mappings() -> None:
     missing_mapping_connection = duckdb.connect(":memory:")
     missing_mapping_connection.execute("CREATE SCHEMA okta")
     missing_mapping_lookup = OktaLookup(missing_mapping_connection)
-    assert missing_mapping_lookup.user_status("00u_saml_user") is None
-    assert missing_mapping_lookup.user_profile("00u_saml_user") is None
     assert missing_mapping_lookup.user_saml_context("00u_saml_user") is None
     assert missing_mapping_lookup.saml_claim_mappings("0oa_saml") == ()
 
@@ -360,14 +377,11 @@ class _CountingConnection:
     def __init__(self, connection: duckdb.DuckDBPyConnection):
         self.connection = connection
         self.user_context_statements = 0
-        self.user_status_statements = 0
 
     def execute(self, query, parameters=None):
         normalized = " ".join(query.split()).lower()
         if "select status, profile" in normalized and ".users" in normalized:
             self.user_context_statements += 1
-        elif "select status from" in normalized and ".users" in normalized:
-            self.user_status_statements += 1
         if parameters is None:
             self.connection.execute(query)
         else:
@@ -390,11 +404,6 @@ def test_saml_context_lookup_is_bounded_and_executes_once_per_cache_miss() -> No
     )
     counting_connection = _CountingConnection(connection)
     lookup = OktaLookup(counting_connection)
-    lookup.user_status.cache_clear()
-
-    assert lookup.user_status("00u_saml_user") == "ACTIVE"
-    assert counting_connection.user_status_statements == 1
-    assert counting_connection.user_context_statements == 0
 
     expected = ("ACTIVE", {"login": "Alice.Login"})
     assert lookup.user_saml_context("00u_saml_user") == expected
@@ -416,7 +425,6 @@ def test_saml_context_lookup_is_bounded_and_executes_once_per_cache_miss() -> No
     assert len(lookup._user_saml_context_cache) == USER_SAML_CONTEXT_CACHE_MAXSIZE
     assert "00u_saml_user" not in lookup._user_saml_context_cache
 
-    lookup.user_status.cache_clear()
     connection.close()
 
 
@@ -444,84 +452,36 @@ def test_saml_context_lookup_retains_status_for_unusable_profiles() -> None:
     connection.close()
 
 
-def test_application_user_prefers_combined_saml_context_lookup() -> None:
-    class CombinedContextLookup(_SamlLookup):
-        def __getattribute__(self, name: str):
-            if name in {"user_status", "user_profile"}:
-                raise AssertionError("legacy context capability must not be evaluated")
-            return super().__getattribute__(name)
-
-    app_user = _application_user(app_status="ACTIVE")
-    lookup = CombinedContextLookup(
-        status="ACTIVE",
-        source_profile={"login": "Alice.Login"},
-        claim_mappings=(_claim_mapping(0),),
-    )
-    app_user._lookup = lookup
-
-    assert any(edge.kind == ek.SAML_ELIGIBLE_FOR for edge in app_user.edges)
-    assert lookup.user_saml_context_calls == 1
-    assert lookup.user_status_calls == 0
-    assert lookup.user_profile_calls == 0
-
-
-def test_application_user_does_not_fall_back_when_combined_context_is_missing() -> None:
-    class MissingCombinedContextLookup(_SamlLookup):
-        def user_saml_context(
-            self, user_id: str
-        ) -> tuple[str | None, dict | None] | None:
-            assert user_id == "00u_saml_user"
-            self.user_saml_context_calls += 1
+def test_application_user_without_a_source_user_has_no_values_and_says_why(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class MissingUserLookup(_SamlLookup):
+        def user_saml_context(self, user_id: str) -> None:
             return None
 
+    email_mapping = _claim_mapping(
+        0,
+        format=EMAIL_NAME_ID_FORMAT,
+        source_property="source.email",
+        expression="${source.email}",
+    )
     app_user = _application_user(app_status="ACTIVE")
-    lookup = MissingCombinedContextLookup(
-        status="ACTIVE",
-        source_profile={"login": "must-not-be-used"},
-        claim_mappings=(_claim_mapping(0),),
-    )
-    app_user._lookup = lookup
+    app_user._lookup = MissingUserLookup(claim_mappings=(email_mapping,))
 
-    eligible = next(
-        edge for edge in app_user.edges if edge.kind == ek.SAML_ELIGIBLE_FOR
-    )
+    edges = list(app_user.edges)
+
+    eligible = next(edge for edge in edges if edge.kind == ek.SAML_ELIGIBLE_FOR)
     assert eligible.properties.match_values == []
-    assert eligible.properties.source_properties == []
-    assert lookup.user_saml_context_calls == 1
-    assert lookup.user_status_calls == 0
-    assert lookup.user_profile_calls == 0
+    assert eligible.properties.incomplete_match_value_fields == ["email_match_values"]
+    assert eligible.properties.incomplete_reason == "okta_source_user_unavailable"
+    # The cause is the user, so the line names the user.
+    assert (
+        "reason=okta_source_user_unavailable kind=Okta_User id=00u_saml_user"
+        in caplog.text
+    )
 
 
-def test_application_user_supports_legacy_saml_context_lookup() -> None:
-    class LegacyLookup:
-        def __init__(self):
-            self.user_status_calls = 0
-            self.user_profile_calls = 0
-
-        def user_status(self, user_id: str) -> str:
-            assert user_id == "00u_saml_user"
-            self.user_status_calls += 1
-            return "ACTIVE"
-
-        def user_profile(self, user_id: str) -> dict:
-            assert user_id == "00u_saml_user"
-            self.user_profile_calls += 1
-            return {"login": "Alice.Login"}
-
-        def saml_claim_mappings(self, app_id: str) -> tuple[dict, ...]:
-            assert app_id == "0oa_saml"
-            return (_claim_mapping(0),)
-
-    app_user = _application_user(app_status="ACTIVE")
-    lookup = LegacyLookup()
-    app_user._lookup = lookup
-
-    assert any(edge.kind == ek.SAML_ELIGIBLE_FOR for edge in app_user.edges)
-    assert lookup.user_status_calls == 1
-    assert lookup.user_profile_calls == 1
-
-
-def test_saml_provider_is_emitted_when_route_metadata_is_partial():
+def test_saml_provider_is_emitted_when_route_metadata_is_partial(tmp_path):
     app = _application(settings={"app": {}, "signOn": {}})
 
     row = saml_federation_provider_row(app)
@@ -531,13 +491,12 @@ def test_saml_provider_is_emitted_when_route_metadata_is_partial():
     assert row["issuer_id"] is None
     assert row["acs_ids"] == []
 
-    edge_kinds = [
-        edge.kind for edge in SamlFederationProvider.model_validate(row).edges
+    assert [edge.kind for edge in _provider(app, tmp_path).edges] == [
+        ek.SAML_IMPLEMENTS
     ]
-    assert edge_kinds == [ek.SAML_IMPLEMENTS]
 
 
-def test_saml_provider_links_only_to_resolved_route_nodes():
+def test_saml_provider_links_only_to_resolved_route_nodes(tmp_path):
     app = _application()
 
     provider = saml_federation_provider_row(app)
@@ -549,10 +508,7 @@ def test_saml_provider_links_only_to_resolved_route_nodes():
     assert provider["issuer_id"] == issuer["id"]
     assert provider["acs_ids"] == [acs_rows[0]["id"]]
 
-    edge_kinds = [
-        edge.kind for edge in SamlFederationProvider.model_validate(provider).edges
-    ]
-    assert edge_kinds == [
+    assert [edge.kind for edge in _provider(app, tmp_path).edges] == [
         ek.SAML_IMPLEMENTS,
         ek.SAML_ISSUES_AS,
         ek.SAML_ISSUES_ASSERTIONS_TO,
@@ -598,7 +554,7 @@ def test_saml_issuer_accepts_matching_concrete_evidence():
     assert provider["issuer_resolution_diagnostics"] == []
 
 
-def test_saml_issuer_omits_conflicting_concrete_evidence():
+def test_saml_issuer_omits_conflicting_concrete_evidence(tmp_path):
     app = _application(
         settings={
             "app": {},
@@ -615,9 +571,12 @@ def test_saml_issuer_omits_conflicting_concrete_evidence():
     assert provider["issuer_resolution_diagnostics"] == [
         "conflicting_concrete_issuer_evidence"
     ]
-    assert ek.SAML_ISSUES_AS not in [
-        edge.kind for edge in SamlFederationProvider.model_validate(provider).edges
-    ]
+    asset = _provider(app, tmp_path)
+    assert ek.SAML_ISSUES_AS not in [edge.kind for edge in asset.edges]
+    assert (
+        "okta_issuer_omitted_no_concrete_value"
+        in asset.as_node.properties.omitted_facts
+    )
 
 
 def test_saml_issuer_node_uses_resolved_entity_id_for_display_values():
@@ -637,7 +596,7 @@ def test_saml_issuer_node_uses_resolved_entity_id_for_display_values():
     properties = issuer.as_node.properties
 
     assert properties.entity_id == "http://www.okta.com/exk_runtime"
-    assert properties.name == "HTTP://WWW.OKTA.COM/EXK_RUNTIME"
+    assert properties.name == "http://www.okta.com/exk_runtime"
     assert properties.displayname == "http://www.okta.com/exk_runtime"
     assert issuer.as_node.kinds == [nk.SAML_ISSUER, "SAML"]
 
@@ -704,7 +663,7 @@ def test_inbound_and_outbound_route_assets_have_distinct_conversion_names():
     )
 
 
-def test_saml_provider_emits_claim_mapping_explanation():
+def test_saml_provider_emits_claim_mapping_explanation(tmp_path):
     app = _application(
         credentials={
             "signing": {},
@@ -751,10 +710,7 @@ def test_saml_provider_emits_claim_mapping_explanation():
     assert rows[1]["name_format_was_omitted"] is True
     assert rows[1]["expression"] == "user.email"
 
-    edge_kinds = [
-        edge.kind for edge in SamlFederationProvider.model_validate(provider).edges
-    ]
-    assert edge_kinds == [
+    assert [edge.kind for edge in _provider(app, tmp_path).edges] == [
         ek.SAML_IMPLEMENTS,
         ek.SAML_ISSUES_AS,
         ek.SAML_ISSUES_ASSERTIONS_TO,
@@ -895,7 +851,7 @@ def test_claim_projection_rejects_unapproved_or_ambiguous_sources(
     )
 
 
-def test_saml_acs_rows_dedup_exact_repeated_route():
+def test_saml_acs_rows_keep_a_repeated_endpoint_for_conversion():
     app = _application(
         settings={
             "app": {},
@@ -921,12 +877,16 @@ def test_saml_acs_rows_dedup_exact_repeated_route():
 
     rows = saml_acs_rows(app)
 
-    assert [row["acs_url"] for row in rows] == [
-        "https://sp.example.test/saml/consume",
-        "https://sp.example.test/saml/consume/alternate",
+    # The Single sign-on URL has no index, so its repeat in `acsEndpoints` is a
+    # second row. Conversion writes one route for the endpoint.
+    assert [(row["acs_url"], row["index"]) for row in rows] == [
+        ("https://sp.example.test/saml/consume", None),
+        ("https://sp.example.test/saml/consume", 0),
+        ("https://sp.example.test/saml/consume/alternate", 5),
     ]
     assert [row["id"] for row in rows] == [
         "okta:saml:acs:0oa_saml:0",
+        "okta:saml:acs:0oa_saml:1",
         "okta:saml:acs:0oa_saml:5",
     ]
 
@@ -1633,43 +1593,6 @@ def test_okta_metadata_is_issuer_evidence_not_downstream_route_evidence():
     ]
 
 
-def test_saml_eligible_for_uses_configured_match_value():
-    app_user = _application_user()
-
-    assert saml_application_match_values(app_user) == ["alice.saml@example.test"]
-
-    edges = list(app_user.edges)
-    eligible = [edge for edge in edges if edge.kind == ek.SAML_ELIGIBLE_FOR]
-    assert len(eligible) == 1
-    assert eligible[0].start.value == "00U_SAML_USER"
-    assert eligible[0].end.value == "OKTA:SAML:PROVIDER:0OA_SAML"
-    assert eligible[0].properties.match_values == ["alice.saml@example.test"]
-    assert eligible[0].properties.email_match_values == []
-    assert eligible[0].properties.scoped_exact_match_values == [
-        "alice.saml@example.test"
-    ]
-    assert eligible[0].properties.schema_contract_version == SAML_CONTRACT_VERSION
-    assert eligible[0].properties.source_property == "source.login"
-    assert eligible[0].properties.assignment_source == "direct_assignment"
-
-
-def test_saml_eligible_for_promotes_standard_email_nameid() -> None:
-    app_user = _application_user(
-        app_subject_name_id_template="${source.login}",
-        app_subject_name_id_format=(
-            "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
-        ),
-    )
-
-    eligible = next(
-        edge for edge in app_user.edges if edge.kind == ek.SAML_ELIGIBLE_FOR
-    )
-
-    assert eligible.properties.match_values == ["alice.saml@example.test"]
-    assert eligible.properties.email_match_values == ["alice.saml@example.test"]
-    assert eligible.properties.scoped_exact_match_values == []
-
-
 def test_source_login_email_normalization_fixture() -> None:
     fixture_path = (
         Path(__file__).parent
@@ -1702,7 +1625,7 @@ def test_source_login_email_normalization_fixture() -> None:
             "incomplete_match_value_fields": (
                 eligible.properties.incomplete_match_value_fields
             ),
-            "source_properties": eligible.properties.source_properties,
+            "source_properties": eligible.properties.okta_source_properties or [],
         }
 
         assert actual == case["expected"], case["name"]
@@ -1842,29 +1765,26 @@ def test_saml_assignment_materializes_all_resolvable_claim_values() -> None:
         "entra_object_id_match_values",
     ]
     assert eligible.properties.assignment_source == "group_assignment"
-    assert eligible.properties.source_properties == [
+    assert eligible.properties.okta_source_properties == [
         "source.login",
         "user.email",
     ]
+    # Two families cannot be read: the value is not a UUID, and the expression is not a field.
+    assert eligible.properties.incomplete_reason == "okta_assertion_value_unresolved"
 
     claim_edges = {
         edge.end.value: edge
         for edge in saml_edges
         if edge.kind == ek.SAML_HAS_CLAIM_VALUE
     }
-    assert claim_edges[
-        "OKTA:SAML:CLAIM-MAPPING:0OA_SAML:3"
-    ].properties.match_values == ["E-1007"]
-    assert claim_edges[
-        "OKTA:SAML:CLAIM-MAPPING:0OA_SAML:3"
-    ].properties.canonical_match_values == ["E-1007"]
-    assert claim_edges[
-        "OKTA:SAML:CLAIM-MAPPING:0OA_SAML:10"
-    ].properties.match_values == ["APP-1007"]
-    for mapping_id in (
-        "OKTA:SAML:CLAIM-MAPPING:0OA_SAML:6",
-        "OKTA:SAML:CLAIM-MAPPING:0OA_SAML:8",
-    ):
+
+    def mapping(index: int) -> str:
+        return claim_mapping_id(f"okta:saml:claim-mapping:0oa_saml:{index}")
+
+    assert claim_edges[mapping(3)].properties.match_values == ["E-1007"]
+    assert claim_edges[mapping(3)].properties.canonical_match_values == ["E-1007"]
+    assert claim_edges[mapping(10)].properties.match_values == ["APP-1007"]
+    for mapping_id in (mapping(6), mapping(8)):
         assert claim_edges[mapping_id].properties.match_values == []
         assert claim_edges[mapping_id].properties.canonical_match_values == []
         assert claim_edges[mapping_id].properties.incomplete is True
@@ -1902,6 +1822,7 @@ def test_saml_assignment_fails_closed_when_mapping_data_is_unavailable() -> None
         "entra_object_id_match_values",
         "scoped_exact_match_values",
     ]
+    assert eligible.properties.incomplete_reason == "okta_claim_mappings_unavailable"
 
 
 def test_saml_assignment_does_not_substitute_app_profile_for_missing_source() -> None:
@@ -1933,9 +1854,10 @@ def test_saml_assignment_does_not_substitute_app_profile_for_missing_source() ->
     assert eligible.properties.match_values == []
     assert eligible.properties.email_match_values == []
     assert eligible.properties.incomplete_match_value_fields == ["email_match_values"]
+    assert eligible.properties.incomplete_reason == "okta_source_user_unavailable"
 
 
-def test_transient_nameid_is_explanatory_only() -> None:
+def test_transient_nameid_is_unsafe_evidence() -> None:
     app_user = _application_user(app_status="ACTIVE")
     app_user._lookup = _SamlLookup(
         status="ACTIVE",
@@ -1958,7 +1880,9 @@ def test_transient_nameid_is_explanatory_only() -> None:
         edge for edge in saml_edges if edge.kind == ek.SAML_HAS_CLAIM_VALUE
     )
 
-    assert eligible.properties.match_values == []
+    # SAML Core 2.0, section 8.3.8: the value is kept, and no sign-in may use it.
+    assert eligible.properties.match_values == ["temporary-subject-123"]
+    assert eligible.properties.unsafe_match_values == ["temporary-subject-123"]
     assert eligible.properties.email_match_values == []
     assert eligible.properties.upn_match_values == []
     assert eligible.properties.scoped_exact_match_values == []
@@ -2421,6 +2345,7 @@ def _role_application_user(
     row = _role_mapping_row(values)
     connection = duckdb.connect(":memory:")
     connection.execute("CREATE SCHEMA okta")
+    connection.execute("CREATE TABLE okta.organization AS SELECT '00o_example' AS id")
     connection.execute(
         "CREATE TABLE okta.users (id VARCHAR, status VARCHAR, profile JSON)"
     )
@@ -2502,6 +2427,7 @@ ROLE_LIST_TESTS = [
     f'isMemberOfGroup("00g_ops") ? {{"{OPS_PAIR}"}} : {{}}',
 ]
 EMPTY_ROLE_REASON = "okta_null_clause_gives_empty_value"
+UNPROVEN_REASON = "okta_group_membership_unproven"
 
 
 @pytest.mark.parametrize(
@@ -2517,11 +2443,11 @@ EMPTY_ROLE_REASON = "okta_null_clause_gives_empty_value"
             [f'isMemberOfGroupName("Admins") ? "{ADMIN_PAIR}" : isMemberOfGroup("00g_ops") ? "{OPS_PAIR}" : null'],
             [ADMINS, OPS], BOTH, [], True, None, id="first match wins chain",
         ),
-        pytest.param(ROLE_TESTS, [ADMINS, ("00g_admin2", "Admins", 0), OPS], BOTH, [], True, None, id="two groups share a name"),
-        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], BOTH, [], True, None, id="true then unknown"),
-        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], NEITHER, [], True, None, id="false then unknown"),
+        pytest.param(ROLE_TESTS, [ADMINS, ("00g_admin2", "Admins", 0), OPS], BOTH, [], True, UNPROVEN_REASON, id="two groups share a name"),
+        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], BOTH, [], True, UNPROVEN_REASON, id="true then unknown"),
+        pytest.param(ROLE_TESTS, [ADMINS, ("00g_ops", "Ops", 2)], NEITHER, [], True, UNPROVEN_REASON, id="false then unknown"),
         pytest.param([f'isMemberOfGroupName("ΟΔΟΣ") ? "{ADMIN_PAIR}" : null'], [("00g_gr", "ΟΔΟΣ", 1)], [("00u_saml_user", "00g_gr")], [ADMIN_PAIR], False, None, id="non-ASCII group name"),
-        pytest.param(ROLE_TESTS, [ADMINS, OPS, OPS], BOTH, [], True, None, id="repeated group id"),
+        pytest.param(ROLE_TESTS, [ADMINS, OPS, OPS], BOTH, [], True, UNPROVEN_REASON, id="repeated group id"),
         pytest.param([f'"{ADMIN_PAIR}"'], [ADMINS], [("00u_other", "00g_admin")], [ADMIN_PAIR], False, None, id="fixed value for every eligible user"),
         pytest.param(
             [f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}", "{OPS_PAIR}"}} : {{}}'],
@@ -2530,7 +2456,7 @@ EMPTY_ROLE_REASON = "okta_null_clause_gives_empty_value"
         pytest.param(
             [f'isMemberOfGroupName("Admins") ? {{"{ADMIN_PAIR}", "{OPS_PAIR}"}} : {{}}'],
             [ADMINS, ("00g_admin2", "Admins", 0)],
-            [("00u_saml_user", "00g_admin")], [], True, None,
+            [("00u_saml_user", "00g_admin")], [], True, UNPROVEN_REASON,
             id="group value list membership unknown",
         ),
     ],
@@ -2544,9 +2470,9 @@ def test_role_expression_values_follow_group_membership(
 
     assert claim.match_values == expected
     assert claim.canonical_match_values == ([] if reason else expected)
-    assert claim.unsafe_match_values == (expected if reason else [])
+    assert (claim.unsafe_match_values or []) == (expected if reason else [])
     assert claim.incomplete is incomplete
-    assert claim.incomplete_reason == reason
+    assert getattr(claim, "incomplete_reason", None) == reason
 
 
 def test_native_namespace_is_kept_as_the_attribute_name_format() -> None:
@@ -2860,6 +2786,7 @@ def _aws_user(
     )
     connection = duckdb.connect(":memory:")
     connection.execute("CREATE SCHEMA okta")
+    connection.execute("CREATE TABLE okta.organization AS SELECT '00o_example' AS id")
     for ddl in (
         "users (id VARCHAR, status VARCHAR, profile JSON)",
         "groups (id VARCHAR, profile JSON, _embedded JSON, type VARCHAR"
@@ -2941,11 +2868,11 @@ def _aws_user(
 
 def _claims_by_name(user: ApplicationUser) -> dict[str, Any]:
     mapping_names = {
-        row["id"].upper(): row["claim_name"]
+        claim_mapping_id(row["id"]): row["claim_name"]
         for row in user._lookup.saml_claim_mappings("0oa_saml")
     }
     return {
-        mapping_names[edge.end.value.upper()]: edge.properties
+        mapping_names[edge.end.value]: edge.properties
         for edge in user.edges
         if edge.kind == ek.SAML_HAS_CLAIM_VALUE
     }
@@ -2971,7 +2898,7 @@ def test_aws_application_emits_role_and_incomplete_role_session_name() -> None:
         "arn:aws:iam::123456789012:saml-provider/Okta,"
         "arn:aws:iam::123456789012:role/Admin"
     ]
-    assert (role.incomplete, role.incomplete_reason) == (False, None)
+    assert (role.incomplete, getattr(role, "incomplete_reason", None)) == (False, None)
     session_name = claims[AWS_ROLE_ATTRIBUTE + "SessionName"]
     assert (session_name.match_values, session_name.incomplete) == ([], True)
     assert session_name.incomplete_reason == "role_session_name_source_unproven"
@@ -3079,4 +3006,4 @@ def test_aws_role_sources_read_only_groups_with_proven_membership(
     role = _claims_by_name(_aws_user(native, **setup))[AWS_ROLE_ATTRIBUTE]
 
     assert role.match_values == [_aws_pair(value) for value in values]
-    assert role.incomplete_reason == reason
+    assert getattr(role, "incomplete_reason", None) == reason

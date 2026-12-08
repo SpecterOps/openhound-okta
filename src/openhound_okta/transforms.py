@@ -57,12 +57,13 @@ AWS_ROLE_SOURCES_FILES: Final[tuple[str, str]] = (
 )
 """Materialize and index the AWS Role evidence after group mapping."""
 
-SAML_INBOUND_FILES: Final[tuple[str, str, str]] = (
+SAML_FILES: Final[tuple[str, ...]] = (
     "90_ensure_saml_inbound_tables.sql",
     "91_saml_inbound_users.sql",
     "92_saml_inbound_links.sql",
+    "93_ensure_saml_outbound_tables.sql",
 )
-"""Complete the inbound SAML tables, then group the user and link rows."""
+"""Complete the SAML tables, then group the inbound user and link rows."""
 
 
 def ensure_users_id_index(
@@ -138,5 +139,5 @@ def transforms(con: duckdb.DuckDBPyConnection, schema: str = DEFAULT_SCHEMA) -> 
     aws_group_mapping(con, schema)
     for filename in AWS_ROLE_SOURCES_FILES:
         con.execute(read_sql(filename, schema))
-    for filename in SAML_INBOUND_FILES:
+    for filename in SAML_FILES:
         con.execute(read_sql(filename, schema))

@@ -8,6 +8,22 @@ from openhound_okta.kinds import edges as ek, nodes as nk
 from openhound_okta.models import ApplicationUser
 
 
+class _NoSamlLookup:
+    """Answers the SAML reads of an assignment with no data. These tests read no SAML edge."""
+
+    def org_id(self) -> str:
+        return "00o_example"
+
+    def user_saml_context(self, user_id: str) -> None:
+        return None
+
+    def saml_claim_mappings(self, app_id: str) -> tuple:
+        return ()
+
+    def user_group_membership(self, user_id: str, selector: str, group: str) -> None:
+        return None
+
+
 def make_application_user(
     *,
     app_name: str,
@@ -20,7 +36,7 @@ def make_application_user(
     credentials = (
         {"userName": target_user_name} if target_user_name is not None else None
     )
-    return ApplicationUser.model_validate(
+    application_user = ApplicationUser.model_validate(
         {
             "id": "user-1",
             "created": "2026-01-01T00:00:00Z",
@@ -36,6 +52,8 @@ def make_application_user(
             "syncState": sync_state,
         }
     )
+    application_user._lookup = _NoSamlLookup()
+    return application_user
 
 
 def hybrid_sign_on_edges(application_user: ApplicationUser):

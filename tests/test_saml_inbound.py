@@ -19,7 +19,7 @@ from openhound_okta.models.saml import (
     saml_trusted_issuer_row,
 )
 from openhound_okta.models.saml_inbound import (
-    INBOUND_PRODUCER,
+    PRODUCER,
     SamlAccountResolutionField,
     SamlAccountResolutionRule,
     SamlServiceProvider,
@@ -27,7 +27,7 @@ from openhound_okta.models.saml_inbound import (
     SamlTrustedIssuer,
 )
 from openhound_okta.sql_queries import read_sql
-from openhound_okta.transforms import SAML_INBOUND_FILES
+from openhound_okta.transforms import SAML_FILES
 from tests.test_saml import (
     TEST_TENANT_DOMAIN,
     _automatic_username_policy,
@@ -107,7 +107,7 @@ def _convert(
     con.execute(
         "CREATE TABLE IF NOT EXISTS okta.users (id VARCHAR, status VARCHAR, profile JSON)"
     )
-    for filename in SAML_INBOUND_FILES:
+    for filename in SAML_FILES:
         con.execute(read_sql(filename, "okta"))
     lookup = OktaLookup(con)
 
@@ -135,7 +135,7 @@ def _convert(
     # The converter leaves out a property that is None.
     nodes, edges = _without_none(nodes), _without_none(edges)
     payload = {"graph": {"nodes": nodes, "edges": edges}}
-    assert assert_conformant(payload, producer=INBOUND_PRODUCER) == []
+    assert assert_conformant(payload, producer=PRODUCER) == []
     keys = [(e["start"]["value"], e["kind"], e["end"]["value"]) for e in edges]
     assert len(keys) == len(set(keys)), "one edge for each start, kind, and end"
     return nodes, edges

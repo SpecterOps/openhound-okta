@@ -7,6 +7,7 @@ import pytest
 from dlt.extract.exceptions import ResourceExtractionError
 from dlt.pipeline.exceptions import PipelineStepFailed
 
+from openhound_okta.models.saml_common import federation_provider_id
 from openhound_okta.main import preprocessing_resources
 from openhound_okta.lookup import OktaLookup
 from openhound_okta.models.group_assigned_apps import GroupAssignedApp
@@ -418,7 +419,7 @@ def test_shadow_mode_emits_non_traversable_group_eligibility_operand():
     assert native_assignment.kind == "Okta_AppAssignment"
     assert eligibility.kind == "SAML_EligibleFor"
     assert eligibility.start.value == "00G-GROUP"
-    assert eligibility.end.value == "OKTA:SAML:PROVIDER:0OA-APP"
+    assert eligibility.end.value == federation_provider_id("00O-ORG", "0oa-app")
     assert eligibility.properties.traversable is False
     assert eligibility.properties.schema_contract_version == "opengraph-saml-v0.4.0"
     assert eligibility.properties.eligibility_subject_type == "principal_set"

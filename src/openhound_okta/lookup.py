@@ -271,6 +271,26 @@ class OktaLookup(LookupManager):
             [issuer_id],
         )
 
+    def saml_app_issuer(self, issuer_id: str) -> str | None:
+        """Return the entity ID of a collected application issuer row, if any."""
+        return self._find_single_object(
+            f"SELECT entity_id FROM {self.schema}.saml_issuers WHERE id = ?",
+            [issuer_id],
+        )
+
+    def saml_app_routes(self, app_id: str) -> list[tuple[Any, ...]]:
+        """Return the distinct route rows of one application, in row ID order."""
+        return self._find_all_objects(
+            f"""
+            SELECT DISTINCT id, acs_url, sp_entity_id, binding, "index", is_default,
+                            route_source
+            FROM {self.schema}.saml_outbound_routes
+            WHERE app_id = ?
+            ORDER BY id
+            """,
+            [app_id],
+        )
+
     @lru_cache
     def saml_account_resolution_expressions(self, rule_id: str) -> tuple[str, ...]:
         """Return the distinct expressions of the collected rows of an inbound rule.
@@ -297,27 +317,6 @@ class OktaLookup(LookupManager):
             """,
             [idp_id],
         )
-
-    @lru_cache
-    def user_status(self, user_id: str) -> str | None:
-        try:
-            return self._find_single_object(
-                f"""SELECT status FROM {self.schema}.users WHERE id = ?""",
-                [user_id],
-            )
-        except DuckDBError:
-            return None
-
-    @lru_cache
-    def user_profile(self, user_id: str) -> dict[str, Any] | None:
-        try:
-            profile = self._find_single_object(
-                f"""SELECT profile FROM {self.schema}.users WHERE id = ?""",
-                [user_id],
-            )
-        except DuckDBError:
-            return None
-        return _normalize_user_profile(profile)
 
     def user_saml_context(
         self, user_id: str

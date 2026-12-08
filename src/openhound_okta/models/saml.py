@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from dataclasses import dataclass, field as dc_field, replace
+from dataclasses import dataclass, replace
 from functools import cache, partial
 import hashlib
 import json
@@ -8,20 +8,15 @@ from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
-from openhound.core.asset import BaseAsset, EdgeDef, NodeDef
-from openhound.core.models.entries_dataclass import Edge, EdgeProperties
+from openhound.core.models.entries_dataclass import EdgeProperties
 from openhound_saml_producer.account_resolution import render_rule
 from openhound_saml_producer.contract import ConditionTemplate
 from openhound_saml_producer.facts import (
     AccountResolutionCondition,
     AccountResolutionRuleFact,
 )
-from pydantic import ConfigDict, Field, model_validator
 
-from openhound_okta.graph import OktaOwnedEdgePath, OktaNode, OktaNodeProperties
-from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
-from openhound_okta.main import app
 from openhound_okta.oin_routes import SamlRouteEvidence, resolve_oin_routes
 from openhound_okta.app_names import AppName
 from openhound_okta.saml_aws_account_federation import (
@@ -36,10 +31,6 @@ from openhound_okta.saml_aws_account_federation import (
     RoleValue,
     role_value,
 )
-from openhound_okta.saml_eligibility import (
-    SAML_GROUP_ELIGIBILITY_MODE_SHADOW,
-    SAML_V0_4_CONTRACT_VERSION,
-)
 from openhound_okta.saml_group_expression import (
     MembershipCheck,
     evaluate_group_tests,
@@ -52,9 +43,21 @@ from openhound_okta.utils.entra_tenant import EntraTenantIdResolver
 SAML_CONTRACT_VERSION = "opengraph-saml-v0.3.0"
 ACCOUNT_RESOLUTION_PROFILE = "saml_account_resolution_v1"
 EMAIL_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
-UNSPECIFIED_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.0:nameid-format:unspecified"
+# SAML Core 2.0, section 2.2.2 (errata E60): an omitted Format is the 1.1 URI.
+UNSPECIFIED_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
 TRANSIENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 PERSISTENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+# Why an eligibility edge marks a value family incomplete. The first that applies wins.
+CLAIM_MAPPINGS_UNAVAILABLE = "okta_claim_mappings_unavailable"
+SOURCE_USER_UNAVAILABLE = "okta_source_user_unavailable"
+ASSERTION_VALUE_UNRESOLVED = "okta_assertion_value_unresolved"
+ELIGIBILITY_REASONS = (
+    CLAIM_MAPPINGS_UNAVAILABLE,
+    SOURCE_USER_UNAVAILABLE,
+    ASSERTION_VALUE_UNRESOLVED,
+)
+# A claim value whose group tests cannot be proven for this user.
+GROUP_MEMBERSHIP_UNPROVEN = "okta_group_membership_unproven"
 UNSPECIFIED_ATTRIBUTE_NAME_FORMAT = (
     "urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified"
 )
@@ -268,7 +271,8 @@ def _explicit_saml_routes(application) -> _ExplicitRouteExtraction:
     primary_acs_url, primary_acs_source = _primary_explicit_acs(sign_on)
     acs_candidates: list[tuple[str, str, int | None, str | None, bool | None]] = []
     if primary_acs_url and primary_acs_source:
-        acs_candidates.append((primary_acs_url, primary_acs_source, 0, None, True))
+        # Okta documents the Single sign-on URL as the default ACS. It has no index.
+        acs_candidates.append((primary_acs_url, primary_acs_source, None, None, True))
     for endpoint, source_field in _explicit_acs_endpoints(sign_on):
         acs_url = _clean(getattr(endpoint, "url", None))
         if acs_url:
@@ -694,29 +698,9 @@ def _canonical_common_value(family: str, source_exact: str) -> str | None:
     return None
 
 
-def _fallback_application_claim_mapping(application_user: Any) -> dict[str, Any]:
-    subject_template = getattr(application_user, "app_subject_name_id_template", None)
-    user_name_template = getattr(application_user, "app_user_name_template", None)
-    return {
-        "id": saml_claim_mapping_id(getattr(application_user, "app_id"), 0),
-        "claim_name": "NameID",
-        "mapping_type": "name_id",
-        "mapping_origin": (
-            "subject_name_id" if subject_template else "application_user_name"
-        ),
-        "claim_type": "name_id",
-        "source_property": saml_match_source(
-            subject_template or user_name_template or "appuser.userName"
-        ),
-        "expression": subject_template or user_name_template or "appuser.userName",
-        "format": _clean(getattr(application_user, "app_subject_name_id_format", None))
-        or UNSPECIFIED_NAME_ID_FORMAT,
-    }
-
-
 def saml_application_assertion_evidence(
     application_user: Any,
-    claim_mappings: list[Any] | tuple[Any, ...] | None = None,
+    claim_mappings: list[Any] | tuple[Any, ...],
     source_profile: Any = _MISSING,
     group_membership: MembershipCheck | None = None,
     aws_sources: AwsRoleSources | None = None,
@@ -728,11 +712,7 @@ def saml_application_assertion_evidence(
     data for the roles of an AWS Account Federation application.
     """
 
-    mappings = (
-        [_fallback_application_claim_mapping(application_user)]
-        if claim_mappings is None
-        else list(claim_mappings)
-    )
+    mappings = list(claim_mappings)
     evidence: dict[str, Any] = {
         "match_values": [],
         "email_match_values": [],
@@ -740,6 +720,8 @@ def saml_application_assertion_evidence(
         "entra_object_id_match_values": [],
         "scoped_exact_match_values": [],
         "incomplete_match_value_fields": [],
+        "incomplete_reason": None,
+        "unsafe_match_values": [],
         "source_properties": [],
         "claim_values": [],
     }
@@ -747,11 +729,13 @@ def saml_application_assertion_evidence(
     # A SAML application always has a NameID mapping. An explicitly empty
     # preprocessed mapping set therefore means the authoritative configuration
     # was unavailable, not that the application asserts no identity values.
-    if claim_mappings is not None and not mappings:
+    if not mappings:
         evidence["incomplete_match_value_fields"] = list(_COMMON_ASSERTION_FIELDS)
+        evidence["incomplete_reason"] = CLAIM_MAPPINGS_UNAVAILABLE
         return evidence
 
     incomplete_fields: set[str] = set()
+    reasons: set[str] = set()
     aws_custom_ids: dict[str, str] = {}  # mapping ID to claim name
     # The native Role value is the same for every mapping, so it is made once.
     native_role = cache(
@@ -815,6 +799,11 @@ def saml_application_assertion_evidence(
             ]
             if not resolvable or len(canonical_values) != len(values) or not values:
                 incomplete_fields.add(family)
+                reasons.add(
+                    SOURCE_USER_UNAVAILABLE
+                    if source_profile is None
+                    else ASSERTION_VALUE_UNRESOLVED
+                )
             evidence["match_values"].extend(values)
             evidence[family].extend(canonical_values)
             evidence["email_match_values"].extend(source_login_email_values)
@@ -828,6 +817,12 @@ def saml_application_assertion_evidence(
             if source_property:
                 evidence["source_properties"].append(source_property)
             continue
+
+        if family == "transient" and values:
+            # SAML Core 2.0, section 8.3.8: a transient NameID is a temporary
+            # value. The eligibility edge keeps it as unsafe evidence.
+            evidence["match_values"].extend(values)
+            evidence["unsafe_match_values"].extend(values)
 
         if not mapping_id:
             continue
@@ -874,6 +869,8 @@ def saml_application_assertion_evidence(
                     "incomplete_reason": (
                         "okta_null_clause_gives_empty_value"
                         if has_empty_aws_role_value
+                        else GROUP_MEMBERSHIP_UNPROVEN
+                        if group_result is None
                         else None
                     ),
                     "source_property": None,
@@ -902,6 +899,7 @@ def saml_application_assertion_evidence(
             )
 
     evidence["match_values"] = _dedupe_exact(evidence["match_values"])
+    evidence["unsafe_match_values"] = _dedupe_exact(evidence["unsafe_match_values"])
     for field_name in _COMMON_ASSERTION_FIELDS:
         evidence[field_name] = _dedupe_exact(evidence[field_name])
     evidence["source_properties"] = _dedupe_exact(evidence["source_properties"])
@@ -910,6 +908,9 @@ def saml_application_assertion_evidence(
         for field_name in _COMMON_ASSERTION_FIELDS
         if field_name in incomplete_fields
     ]
+    evidence["incomplete_reason"] = next(
+        (reason for reason in ELIGIBILITY_REASONS if reason in reasons), None
+    )
     return evidence
 
 
@@ -986,23 +987,6 @@ def _idp_user_value(template: str | None, idp_user: Any) -> str | None:
         if subject and qualifier:
             return f"{subject}@{qualifier}"
     return None
-
-
-def saml_application_match_values(application_user: Any) -> list[str]:
-    return saml_application_identity_evidence(application_user)["match_values"]
-
-
-def saml_application_identity_evidence(
-    application_user: Any,
-) -> dict[str, list[str]]:
-    """Resolve the legacy selected NameID view for API compatibility."""
-
-    evidence = saml_application_assertion_evidence(application_user)
-    return {
-        "match_values": evidence["match_values"],
-        "email_match_values": evidence["email_match_values"],
-        "scoped_exact_match_values": evidence["scoped_exact_match_values"],
-    }
 
 
 def saml_idp_user_identity_evidence(idp_user: Any) -> dict[str, list[str]]:
@@ -1489,7 +1473,7 @@ def _saml_acs_rows(
             "source_object_kind": nk.APPLICATION,
             "acs_url": route.acs_url,
             "sp_entity_id": route.sp_entity_id,
-            "index": route.index if route.index is not None else id_index,
+            "index": route.index,
             "binding": route.binding,
             "is_default": route.is_default,
             "source_technology": "okta",
@@ -1704,189 +1688,6 @@ def saml_match_values(*values: str | None) -> list[str]:
 
 
 @dataclass
-class SamlFederationProviderProperties(OktaNodeProperties):
-    """Properties for a normalized Okta SAML federation provider.
-
-    Attributes:
-        app_id: The Okta application ID that implements the provider.
-        app_name: The Okta application internal name.
-        app_label: The Okta application display label.
-        app_status: The Okta application lifecycle status.
-        enabled: Whether the application is active.
-        issuer_resolution_diagnostics: Missing or conflicting issuer evidence retained for review.
-        route_diagnostics: Missing or conflicting route evidence retained for review.
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    app_id: str
-    app_name: str
-    app_label: str
-    app_status: str
-    enabled: bool
-    issuer_resolution_diagnostics: list[str] = dc_field(default_factory=list)
-    route_diagnostics: list[str] = dc_field(default_factory=list)
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlIssuerProperties(OktaNodeProperties):
-    """Properties for a normalized Okta SAML issuer.
-
-    Attributes:
-        app_id: The Okta application ID that owns the issuer.
-        app_name: The Okta application internal name.
-        app_label: The Okta application display label.
-        source_object_kind: The native OpenGraph kind that owns this SAML issuer.
-        entity_id: The byte-exact SAML issuer entity ID.
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    app_id: str
-    app_name: str
-    app_label: str
-    entity_id: str
-    source_object_kind: str = nk.APPLICATION
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlAssertionConsumerServiceProperties(OktaNodeProperties):
-    """Properties for a normalized Okta-targeted SAML ACS route.
-
-    Attributes:
-        app_id: The Okta application ID that owns the ACS route.
-        app_name: The Okta application internal name.
-        app_label: The Okta application display label.
-        source_object_kind: The native OpenGraph kind that owns this ACS route.
-        acs_url: The byte-exact SAML assertion consumer service URL.
-        sp_entity_id: The byte-exact SAML service provider entity ID.
-        index: The ACS endpoint index from Okta.
-        binding: The SAML binding for this ACS endpoint, when present.
-        is_default: Whether Okta marks this ACS endpoint as default.
-        source_technology: The native technology that produced the route evidence.
-        provider_family: The SAML identity-provider technology family.
-        target_product_family: The allowlisted downstream product family.
-        route_source: The native settings source used for the route tuple.
-        extraction_mode: Whether the route was explicit or deterministically derived.
-        acs_source_field: The exact native field that proved or scoped the ACS URL.
-        sp_entity_source_field: The exact native field that proved or scoped the SP entity.
-        route_conflicts: Conflicting lower-precedence route evidence retained for review.
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    app_id: str
-    app_name: str
-    app_label: str
-    acs_url: str
-    sp_entity_id: str
-    index: int
-    source_object_kind: str = nk.APPLICATION
-    binding: str | None = None
-    is_default: bool | None = None
-    source_technology: str = "okta"
-    provider_family: str = "okta"
-    target_product_family: str = "generic_saml"
-    route_source: str = "settings.signOn"
-    extraction_mode: str = "explicit_generic"
-    acs_source_field: str | None = None
-    sp_entity_source_field: str | None = None
-    route_conflicts: list[str] = dc_field(default_factory=list)
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlClaimMappingProperties(OktaNodeProperties):
-    """Properties for a normalized Okta SAML claim mapping.
-
-    Attributes:
-        app_id: The Okta application ID that owns the claim mapping.
-        app_name: The Okta application internal name.
-        app_label: The Okta application display label.
-        claim_name: The SAML claim or NameID slot being populated.
-        mapping_type: The Okta mapping source, such as name_id or attribute.
-        mapping_origin: The native configuration slot that supplied the mapping.
-        source_property: The portable source field name when it can be resolved.
-        expression: The raw Okta expression or statement payload.
-        name_id_format: The requested SAML NameID format when the mapping is NameID.
-        claim_type: Contract claim type, either name_id or attribute.
-        format: Effective NameID format for a name_id mapping.
-        format_was_omitted: Whether the native NameID format was omitted.
-        name_format: Effective attribute NameFormat for an attribute mapping.
-        name_format_was_omitted: Whether the native attribute NameFormat was omitted.
-        principal_value_projection_profile: Registered v0.4 native-property projection profile.
-        principal_value_source_type: Contract source family for an approved projection.
-        projection_source: Exact native Okta expression source being projected.
-        principal_node_property: Emitted Okta_User property containing the value.
-        projection_predicate: Registered mapping predicate for the projection.
-        projected_match_value_field: SAML value family populated by the projection.
-        projection_normalization_profile: Registered normalizer for the value family.
-        projection_scope: Contract scope that binds the projection to this mapping.
-        projection_complete: Whether this mapping has an exact approved projection.
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    app_id: str
-    app_name: str
-    app_label: str
-    claim_name: str
-    mapping_type: str
-    claim_type: str
-    mapping_origin: str | None = None
-    source_property: str | None = None
-    expression: str | None = None
-    name_id_format: str | None = None
-    format: str | None = None
-    format_was_omitted: bool | None = None
-    name_format: str | None = None
-    name_format_was_omitted: bool | None = None
-    principal_value_projection_profile: str | None = None
-    principal_value_source_type: str | None = None
-    projection_source: str | None = None
-    principal_node_property: str | None = None
-    projection_predicate: str | None = None
-    projected_match_value_field: str | None = None
-    projection_normalization_profile: str | None = None
-    projection_scope: str | None = None
-    projection_complete: bool | None = None
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlRelationshipProperties(EdgeProperties):
-    """Fact-local metadata for normalized Okta SAML topology.
-
-    Attributes:
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
-class SamlMatchValuesEdgeProperties(EdgeProperties):
-    """Properties for normalized Okta SAML match-value edges.
-
-    Attributes:
-        match_values: Identity values Okta can assert for the assignment.
-        source_property: The Okta field or expression source for the match values.
-        email_match_values: Canonical email values justified by native semantics.
-        scoped_exact_match_values: Route-scoped exact NameID or provider-subject values.
-        schema_contract_version: Fact-local normalized SAML contract version.
-    """
-
-    match_values: list[str] = dc_field(default_factory=list)
-    source_property: str | None = None
-    source_properties: list[str] = dc_field(default_factory=list)
-    email_match_values: list[str] = dc_field(default_factory=list)
-    upn_match_values: list[str] = dc_field(default_factory=list)
-    entra_object_id_match_values: list[str] = dc_field(default_factory=list)
-    scoped_exact_match_values: list[str] = dc_field(default_factory=list)
-    incomplete_match_value_fields: list[str] = dc_field(default_factory=list)
-    assignment_source: str | None = None
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@dataclass
 class SamlPrincipalSetEligibilityEdgeProperties(EdgeProperties):
     """Non-traversable v0.4 evidence for a native Okta group assignment.
 
@@ -1961,323 +1762,3 @@ class SamlPrincipalSetEligibilityEdgeProperties(EdgeProperties):
     source_environmentid: str
     target_environmentid: str
     native_evidence_refs: list[str]
-
-
-@dataclass
-class SamlResolutionValueEdgeProperties(EdgeProperties):
-    """Source and canonical values for an exceptional account field."""
-
-    match_values: list[str] = dc_field(default_factory=list)
-    canonical_match_values: list[str] = dc_field(default_factory=list)
-    unsafe_match_values: list[str] = dc_field(default_factory=list)
-    source_property: str | None = None
-    incomplete: bool = False
-    incomplete_reason: str | None = None
-    schema_contract_version: str = SAML_CONTRACT_VERSION
-
-
-@app.asset(
-    node=NodeDef(
-        icon="id-badge",
-        kind=nk.SAML_FEDERATION_PROVIDER,
-        description="Normalized SAML federation provider implemented by an Okta SAML app",
-        properties=SamlFederationProviderProperties,
-    ),
-    edges=[
-        EdgeDef(
-            start=nk.APPLICATION,
-            end=nk.SAML_FEDERATION_PROVIDER,
-            kind=ek.SAML_IMPLEMENTS,
-            description="Okta application implements a normalized SAML provider",
-            traversable=False,
-        ),
-        EdgeDef(
-            start=nk.SAML_FEDERATION_PROVIDER,
-            end=nk.SAML_ISSUER,
-            kind=ek.SAML_ISSUES_AS,
-            description="SAML provider issues assertions as an issuer entity ID",
-            traversable=False,
-        ),
-        EdgeDef(
-            start=nk.SAML_FEDERATION_PROVIDER,
-            end=nk.SAML_ASSERTION_CONSUMER_SERVICE,
-            kind=ek.SAML_ISSUES_ASSERTIONS_TO,
-            description="SAML provider issues assertions to an SP ACS route",
-            traversable=False,
-        ),
-        EdgeDef(
-            start=nk.SAML_FEDERATION_PROVIDER,
-            end=nk.SAML_CLAIM_MAPPING,
-            kind=ek.SAML_HAS_CLAIM_MAPPING,
-            description="SAML provider has a claim mapping explanation",
-            traversable=False,
-        ),
-    ],
-)
-class SamlFederationProvider(BaseAsset):
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str
-    app_id: str
-    app_name: str
-    app_label: str
-    app_status: str
-    issuer_id: str | None = None
-    acs_ids: list[str] = Field(default_factory=list)
-    claim_mapping_ids: list[str] = Field(default_factory=list)
-    enabled: bool
-    issuer_resolution_diagnostics: list[str] = Field(default_factory=list)
-    route_diagnostics: list[str] = Field(default_factory=list)
-
-    @property
-    def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_FEDERATION_PROVIDER],
-            properties=SamlFederationProviderProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.app_name,
-                displayname=self.app_label or self.app_name,
-                environmentid=self._lookup.org_id(),
-                app_id=self.app_id,
-                app_name=self.app_name,
-                app_label=self.app_label,
-                app_status=self.app_status,
-                enabled=self.enabled,
-                issuer_resolution_diagnostics=self.issuer_resolution_diagnostics,
-                route_diagnostics=self.route_diagnostics,
-                schema_contract_version=SAML_CONTRACT_VERSION,
-            ),
-        )
-
-    @property
-    def edges(self):
-        yield Edge(
-            kind=ek.SAML_IMPLEMENTS,
-            start=OktaOwnedEdgePath(value=self.app_id, match_by="id"),
-            end=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            properties=SamlRelationshipProperties(traversable=False),
-        )
-        if self.issuer_id:
-            yield Edge(
-                kind=ek.SAML_ISSUES_AS,
-                start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                end=OktaOwnedEdgePath(value=self.issuer_id, match_by="id"),
-                properties=SamlRelationshipProperties(traversable=False),
-            )
-        for acs_id in self.acs_ids:
-            yield Edge(
-                kind=ek.SAML_ISSUES_ASSERTIONS_TO,
-                start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                end=OktaOwnedEdgePath(value=acs_id, match_by="id"),
-                properties=SamlRelationshipProperties(traversable=False),
-            )
-        for claim_mapping_id in self.claim_mapping_ids:
-            yield Edge(
-                kind=ek.SAML_HAS_CLAIM_MAPPING,
-                start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                end=OktaOwnedEdgePath(value=claim_mapping_id, match_by="id"),
-                properties=SamlRelationshipProperties(traversable=False),
-            )
-
-
-@app.asset(
-    node=NodeDef(
-        icon="list",
-        kind=nk.SAML_CLAIM_MAPPING,
-        description="Normalized SAML claim mapping for an Okta SAML app",
-        properties=SamlClaimMappingProperties,
-    ),
-)
-class SamlClaimMapping(BaseAsset):
-    model_config = ConfigDict(populate_by_name=True)
-
-    @model_validator(mode="before")
-    @classmethod
-    def hydrate_legacy_claim_type(cls, value):
-        """Keep v0.2 collections convertible after the v0.3 schema upgrade."""
-        if not isinstance(value, dict) or value.get("claim_type"):
-            return value
-        mapping_type = value.get("mapping_type")
-        if not mapping_type:
-            return value
-        hydrated = dict(value)
-        hydrated["claim_type"] = "name_id" if mapping_type == "name_id" else "attribute"
-        return hydrated
-
-    id: str
-    app_id: str
-    app_name: str
-    app_label: str
-    claim_name: str
-    mapping_type: str
-    claim_type: str
-    mapping_origin: str | None = None
-    source_property: str | None = None
-    expression: str | None = None
-    name_id_format: str | None = None
-    format: str | None = None
-    format_was_omitted: bool | None = None
-    name_format: str | None = None
-    name_format_was_omitted: bool | None = None
-
-    @property
-    def as_node(self):
-        shadow_mode = (
-            getattr(self, "_extras", {}).get("saml_group_eligibility_mode")
-            == SAML_GROUP_ELIGIBILITY_MODE_SHADOW
-        )
-        projection = (
-            saml_claim_projection(
-                source_property=self.source_property,
-                expression=self.expression,
-                claim_type=self.claim_type,
-                name_id_format=self.format,
-            )
-            if shadow_mode
-            else None
-        )
-        return OktaNode(
-            kinds=[nk.SAML_CLAIM_MAPPING],
-            properties=SamlClaimMappingProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.claim_name,
-                displayname=f"{self.app_label}:{self.claim_name}",
-                environmentid=self._lookup.org_id(),
-                app_id=self.app_id,
-                app_name=self.app_name,
-                app_label=self.app_label,
-                claim_name=self.claim_name,
-                mapping_type=self.mapping_type,
-                claim_type=self.claim_type,
-                mapping_origin=self.mapping_origin,
-                source_property=self.source_property,
-                expression=self.expression,
-                name_id_format=self.name_id_format,
-                format=self.format,
-                format_was_omitted=self.format_was_omitted,
-                name_format=self.name_format,
-                name_format_was_omitted=self.name_format_was_omitted,
-                **(projection or {}),
-                schema_contract_version=(
-                    SAML_V0_4_CONTRACT_VERSION if projection else SAML_CONTRACT_VERSION
-                ),
-            ),
-        )
-
-    @property
-    def edges(self):
-        return iter(())
-
-
-@app.asset(
-    node=NodeDef(
-        icon="stamp",
-        kind=nk.SAML_ISSUER,
-        description="Normalized SAML issuer entity ID for an Okta SAML app",
-        properties=SamlIssuerProperties,
-    ),
-)
-class SamlIssuer(BaseAsset):
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str
-    app_id: str
-    app_name: str
-    app_label: str
-    entity_id: str
-    source_object_kind: str = nk.APPLICATION
-
-    @property
-    def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_ISSUER],
-            properties=SamlIssuerProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.entity_id,
-                displayname=self.entity_id,
-                environmentid=self._lookup.org_id(),
-                app_id=self.app_id,
-                app_name=self.app_name,
-                app_label=self.app_label,
-                entity_id=self.entity_id,
-                source_object_kind=self.source_object_kind,
-                schema_contract_version=SAML_CONTRACT_VERSION,
-            ),
-        )
-
-    @property
-    def edges(self):
-        return iter(())
-
-
-@app.asset(
-    node=NodeDef(
-        icon="right-to-bracket",
-        kind=nk.SAML_ASSERTION_CONSUMER_SERVICE,
-        description="Normalized SAML ACS route for an Okta SAML app",
-        properties=SamlAssertionConsumerServiceProperties,
-    ),
-)
-class SamlAssertionConsumerService(BaseAsset):
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str
-    app_id: str
-    app_name: str
-    app_label: str
-    acs_url: str
-    sp_entity_id: str
-    index: int
-    source_object_kind: str = nk.APPLICATION
-    binding: str | None = None
-    is_default: bool | None = None
-    source_technology: str = "okta"
-    provider_family: str = "okta"
-    target_product_family: str = "generic_saml"
-    route_source: str = "settings.signOn"
-    extraction_mode: str = "explicit_generic"
-    acs_source_field: str | None = None
-    sp_entity_source_field: str | None = None
-    route_conflicts: list[str] = Field(default_factory=list)
-
-    @property
-    def as_node(self):
-        return OktaNode(
-            kinds=[nk.SAML_ASSERTION_CONSUMER_SERVICE],
-            properties=SamlAssertionConsumerServiceProperties(
-                tenant=self._lookup.org_id(),
-                tenant_domain=self._extras["tenant"],
-                id=self.id,
-                name=self.acs_url,
-                displayname=self.acs_url,
-                environmentid=self._lookup.org_id(),
-                app_id=self.app_id,
-                app_name=self.app_name,
-                app_label=self.app_label,
-                acs_url=self.acs_url,
-                sp_entity_id=self.sp_entity_id,
-                index=self.index,
-                source_object_kind=self.source_object_kind,
-                binding=self.binding,
-                is_default=self.is_default,
-                source_technology=self.source_technology,
-                provider_family=self.provider_family,
-                target_product_family=self.target_product_family,
-                route_source=self.route_source,
-                extraction_mode=self.extraction_mode,
-                acs_source_field=self.acs_source_field,
-                sp_entity_source_field=self.sp_entity_source_field,
-                route_conflicts=self.route_conflicts,
-                schema_contract_version=SAML_CONTRACT_VERSION,
-            ),
-        )
-
-    @property
-    def edges(self):
-        return iter(())
