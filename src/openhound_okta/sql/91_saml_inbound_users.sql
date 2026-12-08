@@ -13,11 +13,16 @@ WITH rows AS (
         SELECT NULL::VARCHAR AS status, NULL::JSON AS profile WHERE false
     )
 )
+-- The rows of a value agree when min and max are equal and either all or none
+-- of them are NULL. This needs no hash table for each user, as a DISTINCT does.
 SELECT id,
-       CASE WHEN count(DISTINCT status) + max((status IS NULL)::INT) = 1
+       CASE WHEN min(status) IS NOT DISTINCT FROM max(status)
+                 AND count(status) IN (0, count(*))
             THEN min(status) END AS status,
-       CASE WHEN count(DISTINCT login) + max((login IS NULL)::INT) = 1
+       CASE WHEN min(login) IS NOT DISTINCT FROM max(login)
+                 AND count(login) IN (0, count(*))
             THEN min(login) END AS login,
-       count(DISTINCT login) + max((login IS NULL)::INT) > 1 AS login_conflict
+       NOT (min(login) IS NOT DISTINCT FROM max(login)
+            AND count(login) IN (0, count(*))) AS login_conflict
 FROM rows
 GROUP BY id;
