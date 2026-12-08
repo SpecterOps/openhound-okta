@@ -9,3 +9,5 @@ FROM __SCHEMA__.group_assigned_apps AS assignment
 LEFT JOIN (SELECT DISTINCT id FROM __SCHEMA__.groups) AS grp
     ON grp.id = assignment.group_id
 GROUP BY assignment.id;
+CREATE INDEX saml_group_assignment_sets_app_idx
+    ON __SCHEMA__.saml_group_assignment_sets (app_id);
