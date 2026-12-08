@@ -9,7 +9,7 @@ A bad row of one object never stops the conversion.
 
 import logging
 from collections.abc import Iterable, Iterator, Sequence
-from functools import cached_property, lru_cache
+from functools import cached_property
 from typing import Any
 
 from openhound.core.models.entries_dataclass import Edge
@@ -48,8 +48,8 @@ from openhound_okta.lookup import OktaLookup
 from openhound_okta.main import app
 from openhound_okta.models.saml import (
     ASSERTION_VALUE_UNRESOLVED,
-    ELIGIBILITY_REASONS,
-    GROUP_MEMBERSHIP_UNPROVEN,
+    CLAIM_MAPPINGS_UNAVAILABLE,
+    SOURCE_USER_UNAVAILABLE,
     UNSPECIFIED_ATTRIBUTE_NAME_FORMAT,
     UNSPECIFIED_NAME_ID_FORMAT,
     saml_claim_projection,
@@ -75,10 +75,6 @@ VALUE_LIST_OVER_LIMIT = "value_list_over_limit"
 # Log reasons that are not marks. The route is written without the property.
 ROUTE_PROPERTIES_DIFFER = "route_properties_differ"
 ROUTE_OVERRIDES_EVIDENCE = "route_overrides_conflicting_evidence"
-# The reasons that a whole application repeats for each of its assignments.
-_LOGGED_ONCE = frozenset(
-    {*ELIGIBILITY_REASONS, GROUP_MEMBERSHIP_UNPROVEN, VALUE_LIST_OVER_LIMIT}
-)
 
 # Diagnostics of the provider row (`saml_federation_provider_row`) by their effect.
 _ISSUER_UNRESOLVED = frozenset(
@@ -120,22 +116,6 @@ def log_warning(warning: BuildWarning) -> None:
         log_build_warning(logger, warning)
 
 
-@lru_cache(maxsize=4096)
-def log_once(reason: str, object_kind: str, object_id: str, detail: str) -> None:
-    """Log a mark that every assignment of one application repeats, once.
-
-    The cache holds one entry for each application and reason, and is bounded.
-    A line for each of 500,000 assignments would hide every other line.
-    """
-    log_omitted_fact(
-        logger,
-        reason=reason,
-        object_kind=object_kind,
-        object_id=object_id,
-        detail=detail,
-    )
-
-
 class ProviderFacts:
     """The provider, issuer, and route facts that the collected rows prove."""
 
@@ -145,6 +125,15 @@ class ProviderFacts:
         self.issuer = self._issuer(lookup, row)
         self.routes = self._routes(lookup, row)
         self._diagnostics(row.route_diagnostics)
+        if not row.claim_mapping_ids:
+            # The same cause marks every eligibility edge of the application.
+            log_omitted_fact(
+                logger,
+                reason=CLAIM_MAPPINGS_UNAVAILABLE,
+                object_kind=nk.APPLICATION,
+                object_id=row.app_id,
+                detail="no claim mapping rows",
+            )
         self.provider = FederationProviderFact(
             environment_id=environment_id(lookup),
             native_key=row.app_id,
@@ -471,6 +460,16 @@ class SamlClaimMapping(SamlAsset):
         return ()
 
 
+def _log_over_limit(principal: OktaOwnedEdgePath) -> None:
+    """Log the user whose values the contract limit cuts. The cause is the user's."""
+    log_omitted_fact(
+        logger,
+        reason=VALUE_LIST_OVER_LIMIT,
+        object_kind=nk.USER,
+        object_id=principal.value,
+    )
+
+
 def _bounded(values: Sequence[str]) -> bool:
     return len(values) <= MAX_VALUES_PER_MATCH_PROPERTY
 
@@ -490,6 +489,7 @@ def _eligibility_fact(
     reason = evidence["incomplete_reason"]
     if not all(_bounded(values) for values in lists.values()):
         # The contract allows 256 values in a list. A guess is not evidence.
+        _log_over_limit(principal)
         lists = {name: [] for name in lists}
         incomplete_fields, reason = (
             list(_ELIGIBILITY_FAMILIES),
@@ -527,6 +527,7 @@ def _claim_value_fact(
     incomplete = claim_value["incomplete"]
     reason = claim_value.get("incomplete_reason")
     if not all(_bounded(values) for values in lists.values()):
+        _log_over_limit(principal)
         lists = {name: [] for name in lists}
         incomplete, reason = True, VALUE_LIST_OVER_LIMIT
     return ClaimValueFact(
@@ -559,12 +560,13 @@ def outbound_assignment_edges(
     principal = OktaOwnedEdgePath(value=user_id, match_by="id")
     eligibility = _eligibility_fact(principal, evidence, source_field, scope)
     claims = [_claim_value_fact(principal, value) for value in evidence["claim_values"]]
-    for reason in (
-        eligibility.incomplete_reason,
-        *(c.incomplete_reason for c in claims),
-    ):
-        if reason in _LOGGED_ONCE:
-            log_once(reason, nk.APPLICATION, app_id, "assignments of this application")
+    if eligibility.incomplete_reason == SOURCE_USER_UNAVAILABLE:
+        log_omitted_fact(
+            logger,
+            reason=SOURCE_USER_UNAVAILABLE,
+            object_kind=nk.USER,
+            object_id=user_id,
+        )
     provider = FederationProviderFact(
         environment_id=environment_id(lookup),
         native_key=app_id,

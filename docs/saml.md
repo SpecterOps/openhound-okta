@@ -79,8 +79,17 @@ that applies:
 A claim value that depends on a group test and cannot be proven has the reason
 `okta_group_membership_unproven`. A claim value or an eligibility edge with more
 than 256 values keeps no value. The claim value has the reason
-`value_list_over_limit`. The collector writes each of these reasons to the log
-once for each application, not for each assignment.
+`value_list_over_limit`.
+
+The log has one `saml fact problem` line for a cause that belongs to one object.
+A user with no usable profile has one line for each assignment
+(`okta_source_user_unavailable`), and a user whose values pass the limit has one
+line (`value_list_over_limit`). An application with no claim mapping rows has
+one line with the application ID (`okta_claim_mappings_unavailable`). The log has
+no line for `okta_assertion_value_unresolved` and `okta_group_membership_unproven`.
+The collector cannot tell at the provider whether the cause is the application
+or the user, and a line for each assignment would hide the other lines. The mark
+on the edge is the signal.
 
 A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
 `unsafe_match_values`. The claim value edge keeps it too. An omitted NameID

@@ -125,7 +125,9 @@ def test_rows_of_one_endpoint_that_disagree_leave_the_property_out(
     assert "route_properties_differ" in caplog.text
 
 
-def test_provider_names_the_facts_that_it_omits(tmp_path: Path) -> None:
+def test_provider_names_the_facts_that_it_omits(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     app = _application(
         settings={
             "app": {},
@@ -133,8 +135,11 @@ def test_provider_names_the_facts_that_it_omits(tmp_path: Path) -> None:
         }
     )
 
-    nodes, edges = _convert(app, tmp_path)
+    with caplog.at_level(logging.WARNING):
+        nodes, edges = _convert(app, tmp_path)
 
+    # The provider asset logs the cause of the eligibility marks one time.
+    assert "reason=okta_claim_mappings_unavailable kind=Okta_Application" in caplog.text
     assert _provider_node(nodes)["omitted_facts"] == [
         "okta_issuer_omitted_no_concrete_value",
         "okta_route_omitted_missing_evidence",

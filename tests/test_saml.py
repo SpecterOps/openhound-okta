@@ -452,7 +452,9 @@ def test_saml_context_lookup_retains_status_for_unusable_profiles() -> None:
     connection.close()
 
 
-def test_application_user_without_a_source_user_has_no_values_and_says_why() -> None:
+def test_application_user_without_a_source_user_has_no_values_and_says_why(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     class MissingUserLookup(_SamlLookup):
         def user_saml_context(self, user_id: str) -> None:
             return None
@@ -466,12 +468,17 @@ def test_application_user_without_a_source_user_has_no_values_and_says_why() -> 
     app_user = _application_user(app_status="ACTIVE")
     app_user._lookup = MissingUserLookup(claim_mappings=(email_mapping,))
 
-    eligible = next(
-        edge for edge in app_user.edges if edge.kind == ek.SAML_ELIGIBLE_FOR
-    )
+    edges = list(app_user.edges)
+
+    eligible = next(edge for edge in edges if edge.kind == ek.SAML_ELIGIBLE_FOR)
     assert eligible.properties.match_values == []
     assert eligible.properties.incomplete_match_value_fields == ["email_match_values"]
     assert eligible.properties.incomplete_reason == "okta_source_user_unavailable"
+    # The cause is the user, so the line names the user.
+    assert (
+        "reason=okta_source_user_unavailable kind=Okta_User id=00u_saml_user"
+        in caplog.text
+    )
 
 
 def test_saml_provider_is_emitted_when_route_metadata_is_partial(tmp_path):
