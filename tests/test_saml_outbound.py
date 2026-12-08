@@ -41,10 +41,7 @@ def _without_none(value: Any) -> Any:
 def _convert(
     app: Any, tmp_path: Path, *, shadow: bool = False, **groups: tuple[str, ...]
 ) -> tuple[list[dict], list[dict]]:
-    """Convert the rows of one application and check the output.
-
-    `groups` (`assigned`, `collected`) go to the provider. `shadow` sets the mode.
-    """
+    """Convert the rows of one application and check the output."""
     provider = _provider(app, tmp_path, **groups)
     if shadow:
         provider._extras = {
