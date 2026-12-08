@@ -19,7 +19,6 @@ from openhound_saml_producer import (
     ROUTE_OMITTED_CONFLICTING_PROPERTIES,
     BuildWarning,
     ClaimMappingFact,
-    ClaimProjection,
     ClaimValueFact,
     EligibilityFact,
     FederationProviderFact,
@@ -31,12 +30,22 @@ from openhound_saml_producer import (
     log_build_warning,
     log_omitted_fact,
 )
-from openhound_saml_producer.contract import MAX_VALUES_PER_MATCH_PROPERTY, NodeKind
+from openhound_saml_producer.contract import (
+    MAX_VALUES_PER_MATCH_PROPERTY,
+    Coverage,
+    NodeKind,
+)
+from openhound_saml_producer.eligibility_v04 import (
+    MAX_OPERANDS_PER_BRANCH,
+    OKTA_PROFILE_ID,
+)
+from openhound_saml_producer.facts import SetBranch, SetOperand, SetPolicyFact
 from openhound_saml_producer.idp import (
     claim_mapping_node,
     federation_provider_edges,
     federation_provider_node,
     federation_provider_principal_edges,
+    set_grant_edges,
 )
 from openhound_saml_producer.identity import shared_acs_id
 from openhound_saml_producer.shared import acs_node, issuer_node
@@ -75,6 +84,10 @@ VALUE_LIST_OVER_LIMIT = "value_list_over_limit"
 # Log reasons that are not marks. The route is written without the property.
 ROUTE_PROPERTIES_DIFFER = "route_properties_differ"
 ROUTE_OVERRIDES_EVIDENCE = "route_overrides_conflicting_evidence"
+# Codes of the v0.4 shadow group grants. The grants of an application come from
+# one policy, so the collector writes all of them or none.
+SET_GRANTS_OMITTED_MISSING_ROW = "okta_set_grants_omitted_missing_row"
+SET_GRANTS_OMITTED_OVER_LIMIT = "okta_set_grants_omitted_over_limit"
 
 # Diagnostics of the provider row (`saml_federation_provider_row`) by their effect.
 _ISSUER_UNRESOLVED = frozenset(
@@ -121,12 +134,17 @@ def log_warning(warning: BuildWarning) -> None:
 class ProviderFacts:
     """The provider, issuer, and route facts that the collected rows prove."""
 
-    def __init__(self, lookup: OktaLookup, row: "SamlFederationProvider") -> None:
+    def __init__(
+        self, lookup: OktaLookup, row: "SamlFederationProvider", *, shadow: bool
+    ) -> None:
         self.app_id = row.app_id
         self.omitted: list[str] = []
         self.issuer = self._issuer(lookup, row)
         self.routes = self._routes(lookup, row)
         self._diagnostics(row.route_diagnostics)
+        # Only the shadow mode reads the group assignments, and only an active
+        # application gives grants.
+        self.group_ids = self._group_ids(lookup) if shadow and row.enabled else ()
         if not row.claim_mapping_ids:
             # The same cause marks every eligibility edge of the application.
             log_omitted_fact(
@@ -222,6 +240,26 @@ class ProviderFacts:
             )
         return RouteFact(acs_url=rows[0][1], sp_entity_id=rows[0][2], **values)
 
+    def _group_ids(self, lookup: OktaLookup) -> tuple[str, ...]:
+        """Return the upper-case IDs of the groups assigned to the application.
+
+        The identity keys of a grant come from every group of the policy, so a
+        policy with a group that has no group row, or with more groups than the
+        contract allows, gives no grants at all.
+        """
+        assigned = lookup.saml_group_assignment_set(self.app_id)
+        if assigned is None:
+            return ()
+        assigned_ids, missing = assigned
+        if missing:
+            self._omit(SET_GRANTS_OMITTED_MISSING_ROW, f"{missing} groups have no row")
+            return ()
+        group_ids = tuple(sorted({group_id.upper() for group_id in assigned_ids}))
+        if len(group_ids) > MAX_OPERANDS_PER_BRANCH:
+            self._omit(SET_GRANTS_OMITTED_OVER_LIMIT, f"{len(group_ids)} groups")
+            return ()
+        return group_ids
+
     def _diagnostics(self, diagnostics: Iterable[str]) -> None:
         """Mark the route evidence that the collector did not have."""
         for diagnostic in diagnostics:
@@ -245,18 +283,31 @@ _PROVIDER_EDGE_DEFS = edge_defs(
     NodeKind.FEDERATION_PROVIDER, native_kind=nk.APPLICATION, principal_kinds=[nk.USER]
 )
 ASSIGNMENT_EDGE_DEFS = [d for d in _PROVIDER_EDGE_DEFS if d.start == nk.USER]
+# The v0.4 grant of a group. The user principals are left out, because the
+# library would add an exception edge for them that the collector never writes.
+_GROUP_GRANT_EDGE_DEFS = [
+    d
+    for d in edge_defs(
+        NodeKind.FEDERATION_PROVIDER, native_kind=nk.APPLICATION, set_kinds=[nk.GROUP]
+    )
+    if d.start == nk.GROUP
+]
 
 
 @app.asset(
     node=NODE_DEFS[NodeKind.FEDERATION_PROVIDER],
-    edges=[d for d in _PROVIDER_EDGE_DEFS if d.start != nk.USER],
+    edges=[
+        *(d for d in _PROVIDER_EDGE_DEFS if d.start != nk.USER),
+        *_GROUP_GRANT_EDGE_DEFS,
+    ],
 )
 class SamlFederationProvider(SamlAsset):
     """The SAML identity provider that an Okta application implements.
 
     This asset writes the provider node and the edges that leave it: its issuer,
     its routes, and its claim mappings. The edges to the users come from the
-    application assignments (`outbound_assignment_edges`).
+    application assignments (`outbound_assignment_edges`). In shadow mode it also
+    writes the v0.4 grants of the groups that are assigned to the application.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -275,7 +326,11 @@ class SamlFederationProvider(SamlAsset):
 
     @cached_property
     def _facts(self) -> ProviderFacts:
-        return ProviderFacts(self._lookup, self)
+        shadow = (
+            getattr(self, "_extras", {}).get("saml_group_eligibility_mode")
+            == SAML_GROUP_ELIGIBILITY_MODE_SHADOW
+        )
+        return ProviderFacts(self._lookup, self, shadow=shadow)
 
     @property
     def as_node(self) -> SamlNode:
@@ -294,7 +349,38 @@ class SamlFederationProvider(SamlAsset):
         )
         for warning in warnings:
             log_warning(warning)
+        if facts.group_ids:
+            edges += set_grant_edges(
+                PRODUCER, facts.provider, self._group_policy(facts)
+            )
         return edges
+
+    def _group_policy(self, facts: ProviderFacts) -> SetPolicyFact:
+        """Return the policy that grants the application to its assigned groups.
+
+        The collector cannot prove any coverage, so every value is `unproven`.
+        The correlator then keeps the expanded user edges as the authority.
+        """
+        environment = facts.provider.environment_id
+        return SetPolicyFact(
+            profile_id=OKTA_PROFILE_ID,
+            source_instance=environment,
+            authority_id=f"https://{self._extras['tenant'].lower()}",
+            policy_evaluability="static_incomplete",
+            membership_coverage=Coverage.UNPROVEN,
+            principal_reachability_coverage=Coverage.UNPROVEN,
+            principal_exclusion_coverage=Coverage.UNPROVEN,
+            policy_evaluation_coverage=Coverage.UNPROVEN,
+            claim_evidence_coverage=Coverage.UNPROVEN,
+            branch=SetBranch(
+                operands=[
+                    SetOperand(
+                        set_id=group_id, set_kind=nk.GROUP, environment_id=environment
+                    )
+                    for group_id in facts.group_ids
+                ]
+            ),
+        )
 
 
 @app.asset(node=NODE_DEFS[NodeKind.ISSUER])
@@ -400,8 +486,9 @@ class SamlClaimMapping(SamlAsset):
     name_format_was_omitted: bool | None = None
 
     @property
-    def _projection(self) -> ClaimProjection | None:
-        """The v0.4 value projection. Only the shadow mode writes it."""
+    def as_node(self) -> SamlNode:
+        is_name_id = self.claim_type == "name_id"
+        # Only the shadow mode declares how the correlator projects the value.
         shadow = (
             getattr(self, "_extras", {}).get("saml_group_eligibility_mode")
             == SAML_GROUP_ELIGIBILITY_MODE_SHADOW
@@ -416,22 +503,6 @@ class SamlClaimMapping(SamlAsset):
             if shadow
             else None
         )
-        if projection is None:
-            return None
-        text = {name: str(value) for name, value in projection.items()}
-        return ClaimProjection(
-            profile_id=text["principal_value_projection_profile"],
-            source=text["projection_source"],
-            principal_node_property=text["principal_node_property"],
-            predicate=text["projection_predicate"],
-            output=text["projected_match_value_field"],
-            normalizer=text["projection_normalization_profile"],
-            scope=text["projection_scope"],
-        )
-
-    @property
-    def as_node(self) -> SamlNode:
-        is_name_id = self.claim_type == "name_id"
         # A row of an older collector can lack the format. Omitted means unspecified.
         format_ = self.format or UNSPECIFIED_NAME_ID_FORMAT
         name_format = self.name_format or UNSPECIFIED_ATTRIBUTE_NAME_FORMAT
@@ -453,7 +524,7 @@ class SamlClaimMapping(SamlAsset):
             ),
             source_field=self.source_property,
             summary=f"{self.claim_name} claim of {self.app_label}",
-            projection=self._projection,
+            projection=projection,
             extras={
                 "okta_expression": self.expression,
                 "okta_mapping_origin": self.mapping_origin,
