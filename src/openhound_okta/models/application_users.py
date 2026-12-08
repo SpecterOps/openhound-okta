@@ -23,7 +23,10 @@ from openhound_okta.models.saml import (
     saml_application_assertion_evidence,
     saml_match_source,
 )
-from openhound_okta.models.saml_outbound import outbound_assignment_edges
+from openhound_okta.models.saml_outbound import (
+    ASSIGNMENT_EDGE_DEFS,
+    outbound_assignment_edges,
+)
 
 # To ignore system apps optionally
 SYSTEM_APPS: Final[frozenset[str]] = frozenset(
@@ -301,6 +304,7 @@ class Profile(BaseModel):
             traversable=False,
             description="User stores credentials for an Entra account",
         ),
+        *ASSIGNMENT_EDGE_DEFS,
     ],
 )
 class ApplicationUser(BaseAsset):
