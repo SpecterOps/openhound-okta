@@ -199,7 +199,16 @@ class InboundFacts:
         return None
 
     def _rule(self, lookup: OktaLookup, row: "SamlServiceProvider") -> str | None:
-        """Return the assertion field of the proven rule, or None."""
+        """Return the assertion field of the proven rule, or None.
+
+        Keep this in step with `_proven_rule_field`, which decides if the rule
+        node and the field node exist. A reason to omit the rule that is added
+        here and not there leaves those two nodes in the graph with no provider
+        that uses them. A reason that is added only there removes the nodes
+        while the provider still writes edges to them. The policy check below
+        is the one case that is only here: collection saves no rule row and no
+        field row for an unsupported policy, so there is no node to hold back.
+        """
         if row.account_resolution_diagnostics:
             # The names are fixed policy checks, not values of the tenant.
             self._omit(
@@ -498,6 +507,9 @@ def _proven_rule_field(lookup: OktaLookup, idp_id: str) -> str | None:
     """Return the assertion field of the one rule that the saved rows prove.
 
     The rule node and the field node exist only when this gives a field.
+    `InboundFacts._rule` makes the same decision for the provider and also
+    picks the reason code. The two must omit the rule in the same cases. See
+    the note there before a change to either.
     """
     if lookup.provider_rows_disagree(idp_id):
         return None
