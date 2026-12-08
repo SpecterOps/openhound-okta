@@ -37,6 +37,64 @@ The library IDs differ from the IDs of earlier collector versions. An upload
 does not remove the earlier nodes. They age out under the normal retention of
 the instance. Operators may purge the instance when a clean graph is needed.
 
+## Outbound SAML nodes and edges
+
+The `SAML_*` nodes and edges of an Okta application that is a SAML identity
+provider come from `openhound-saml-producer`. The library gives each ID. The
+provider node ID comes from the Okta organization and the application ID. The
+issuer ID comes from the entity ID, and the ACS route ID comes from the ACS URL
+and the service provider entity ID. Two applications with the same issuer or
+route write the same shared node.
+
+The route edge `SAML_IssuesAssertionsTo` carries `binding`, `index`,
+`is_default`, and `route_source`. One endpoint (ACS URL and SP entity ID) gives
+one route edge. A property that one row of the endpoint states is kept. When
+rows state different values, the edge leaves the property out, and the log has
+one `saml fact problem` line with the reason `route_properties_differ`. The
+Single sign-on URL has no index, and Okta documents it as the default ACS.
+
+When the collector cannot prove a fact, it leaves the fact out. The
+`SAML_FederationProvider` node then lists a reason code in `omitted_facts`, and
+the log has one `saml fact problem` line with the application ID.
+
+| Code | Case |
+| --- | --- |
+| `okta_issuer_omitted_no_concrete_value` | The issuer is an unresolved expression, has no evidence, or the metadata and the settings give different values. The log detail names the case. |
+| `okta_issuer_omitted_invalid_value` | The issuer is blank or has a line feed. |
+| `okta_route_omitted_missing_evidence` | The settings give no ACS URL or no SP entity ID, or a catalog route cannot be resolved. |
+| `okta_route_omitted_invalid_endpoint` | An ACS URL or an SP entity ID is blank or has a line feed. |
+| `okta_route_omitted_missing_row` | The provider row names a route that the collection did not save. |
+| `issuer_omitted_missing_row`, `route_omitted_conflicting_properties` (standard) | The issuer row is missing, or the explicit settings and the catalog route give different values. |
+
+A `SAML_EligibleFor` edge keeps the families that the collector cannot read in
+`incomplete_match_value_fields`. It also has `incomplete_reason`, the first
+that applies:
+
+| `incomplete_reason` | The family is incomplete because |
+| --- | --- |
+| `okta_claim_mappings_unavailable` | The collection has no claim mapping rows for the application. |
+| `okta_source_user_unavailable` | The collection has no usable profile of the user. |
+| `okta_assertion_value_unresolved` | The expression is not a plain profile field, the profile has no value, or the value has the wrong form. |
+
+A claim value that depends on a group test and cannot be proven has the reason
+`okta_group_membership_unproven`. A claim value or an eligibility edge with more
+than 256 values keeps no value. The claim value has the reason
+`value_list_over_limit`. The collector writes each of these reasons to the log
+once for each application, not for each assignment.
+
+A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
+`unsafe_match_values`. The claim value edge keeps it too. An omitted NameID
+Format is `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` in a new
+collection. A saved collection of an earlier version keeps the 1.0 URI.
+
+The library IDs differ from the IDs of earlier collector versions. An upload
+does not remove the earlier nodes. They age out under the normal retention of
+the instance. Operators may purge the instance when a clean graph is needed.
+The `SAML_EligibleFor` edge has the extras `okta_assignment_source` and
+`okta_source_properties`. The claim mapping node has `okta_expression` and
+`okta_mapping_origin`. The provider node has `okta_app_name` and
+`okta_app_status`.
+
 ## SAML attribute values from group expressions
 
 A SAML attribute statement can list expressions that each test one group and
