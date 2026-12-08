@@ -272,13 +272,18 @@ class OktaLookup(LookupManager):
         )
 
     @lru_cache
-    def saml_account_resolution_expression(self, rule_id: str) -> str | None:
-        """Return the expression of a collected inbound rule row, if any."""
-        return self._find_single_object(
-            f"SELECT expression FROM {self.schema}.saml_account_resolution_rules "
+    def saml_account_resolution_expressions(self, rule_id: str) -> tuple[str, ...]:
+        """Return the distinct expressions of the collected rows of an inbound rule.
+
+        No expression means that the row is absent. More than one means that
+        the rows disagree, so no expression is proven.
+        """
+        rows = self._find_all_objects(
+            f"SELECT DISTINCT expression FROM {self.schema}.saml_account_resolution_rules "
             "WHERE id = ?",
             [rule_id],
         )
+        return tuple(row[0] for row in rows or ())
 
     def saml_sp_routes(self, idp_id: str) -> list[tuple[Any, ...]]:
         """Return the distinct route rows of one inbound identity provider."""

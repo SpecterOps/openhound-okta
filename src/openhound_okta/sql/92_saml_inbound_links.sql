@@ -30,9 +30,12 @@ SELECT idp_id, id,
        min(idp_url) AS idp_url, min(idp_subject_user_name_template) AS idp_subject_user_name_template,
        bool_and(supports_direct) AS supports_direct,
        -- The evidence disagrees when the smallest and the largest tuple differ.
-       min((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier))
+       -- The URL and the template decide how the convert phase reads the values.
+       min((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier,
+            idp_url, idp_subject_user_name_template))
          IS DISTINCT FROM
-       max((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier))
+       max((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier,
+            idp_url, idp_subject_user_name_template))
          AS evidence_conflict
 FROM rows
 GROUP BY idp_id, id;
