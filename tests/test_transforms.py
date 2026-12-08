@@ -183,7 +183,7 @@ def test_transforms_runs_preprocessing_in_order(
         ("aws_group_mapping", connection, "tenant_schema"),
         render_sql("80_aws_role_sources.sql"),
         render_sql("81_aws_role_sources_index.sql"),
-        *(render_sql(name) for name in transforms_module.SAML_INBOUND_FILES),
+        *(render_sql(name) for name in transforms_module.SAML_FILES),
     ]
 
 
@@ -191,7 +191,7 @@ def test_transforms_runs_preprocessing_in_order(
     "filename",
     transforms_module.SQL_TRANSFORMS_FILES
     + transforms_module.AWS_ROLE_SOURCES_FILES
-    + transforms_module.SAML_INBOUND_FILES,
+    + transforms_module.SAML_FILES,
 )
 @pytest.mark.parametrize(
     "error_type", (duckdb.CatalogException, duckdb.BinderException)

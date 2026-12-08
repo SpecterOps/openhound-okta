@@ -4,12 +4,13 @@ from typing import Any, Final
 
 from openhound.core.asset import BaseAsset, EdgeDef
 from openhound.core.models.entries_dataclass import Edge, EdgePath, EdgeProperties
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from openhound_okta.app_names import AppName
 from openhound_okta.graph import OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
+from openhound_okta.lookup import OktaLookup
 from openhound_okta.main import app
 from openhound_okta.saml_aws_account_federation import read_aws_role_sources
 from openhound_okta.models.hybrid_auth import (
@@ -19,12 +20,10 @@ from openhound_okta.models.hybrid_auth import (
     hybrid_user_target,
 )
 from openhound_okta.models.saml import (
-    SamlMatchValuesEdgeProperties,
-    SamlResolutionValueEdgeProperties,
     saml_application_assertion_evidence,
     saml_match_source,
-    saml_provider_id,
 )
+from openhound_okta.models.saml_outbound import outbound_assignment_edges
 
 # To ignore system apps optionally
 SYSTEM_APPS: Final[frozenset[str]] = frozenset(
@@ -302,20 +301,6 @@ class Profile(BaseModel):
             traversable=False,
             description="User stores credentials for an Entra account",
         ),
-        EdgeDef(
-            kind=ek.SAML_ELIGIBLE_FOR,
-            start=nk.USER,
-            end=nk.SAML_FEDERATION_PROVIDER,
-            traversable=False,
-            description="Okta user is eligible for a normalized SAML provider",
-        ),
-        EdgeDef(
-            kind=ek.SAML_HAS_CLAIM_VALUE,
-            start=nk.USER,
-            end=nk.SAML_CLAIM_MAPPING,
-            traversable=False,
-            description="Okta user has a value for an exceptional SAML claim",
-        ),
     ],
 )
 class ApplicationUser(BaseAsset):
@@ -366,6 +351,9 @@ class ApplicationUser(BaseAsset):
     # "USER" = directly assigned and "GROUP" = assigned via group membership.
     scope: str = Field(default="USER")
     sync_state: str | None = Field(default=None, alias="syncState")
+
+    # Typed as in role_assignment.py: OpenHound sets it when it converts a row.
+    _lookup: OktaLookup = PrivateAttr()
 
     # Remaining attributes of the upstream assignment. Not collected; see the
     # module comment above.
@@ -556,29 +544,11 @@ class ApplicationUser(BaseAsset):
             return
         if self.status not in {"ACTIVE", "PROVISIONED"}:
             return
-        lookup: Any = getattr(self, "_lookup", None)
-        combined_context_lookup: Any = getattr(lookup, "user_saml_context", None)
-        combined_context_available = callable(combined_context_lookup)
-        legacy_context_available = False
-        if not combined_context_available:
-            legacy_context_available = all(
-                callable(getattr(lookup, method, None))
-                for method in ("user_status", "user_profile")
-            )
-        group_membership_lookup = getattr(lookup, "user_group_membership", None)
-        lookup_available = callable(getattr(lookup, "saml_claim_mappings", None)) and (
-            combined_context_available or legacy_context_available
+        lookup = self._lookup
+        source_user_status, source_profile = lookup.user_saml_context(self.id) or (
+            None,
+            None,
         )
-        if lookup_available:
-            if combined_context_available:
-                source_context = combined_context_lookup(self.id)
-                source_user_status, source_profile = source_context or (None, None)
-            else:
-                source_user_status = lookup.user_status(self.id)
-                source_profile = lookup.user_profile(self.id)
-            claim_mappings = lookup.saml_claim_mappings(self.app_id)
-        else:
-            source_user_status = None
         if source_user_status in {
             "SUSPENDED",
             "DEPROVISIONED",
@@ -586,68 +556,33 @@ class ApplicationUser(BaseAsset):
             "LOCKED_OUT",
         }:
             return
-        evidence = (
-            saml_application_assertion_evidence(
-                self,
-                claim_mappings=claim_mappings,
-                source_profile=source_profile,
-                group_membership=(
-                    partial(group_membership_lookup, self.id)
-                    if callable(group_membership_lookup)
-                    else None
-                ),
-                aws_sources=(
-                    read_aws_role_sources(
-                        lookup, self.app_id, self.id, self.app_settings
-                    )
-                    if self.app_name == AppName.AWS_ACCOUNT_FEDERATION
-                    else None
-                ),
-            )
-            if lookup_available
-            else saml_application_assertion_evidence(self)
-        )
-        source_properties = evidence["source_properties"]
-        yield Edge(
-            kind=ek.SAML_ELIGIBLE_FOR,
-            start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-            end=OktaOwnedEdgePath(value=saml_provider_id(self.app_id), match_by="id"),
-            properties=SamlMatchValuesEdgeProperties(
-                traversable=False,
-                match_values=evidence["match_values"],
-                email_match_values=evidence["email_match_values"],
-                upn_match_values=evidence["upn_match_values"],
-                entra_object_id_match_values=evidence["entra_object_id_match_values"],
-                scoped_exact_match_values=evidence["scoped_exact_match_values"],
-                incomplete_match_value_fields=evidence["incomplete_match_value_fields"],
-                source_property=(
-                    source_properties[0]
-                    if len(source_properties) == 1
-                    else saml_match_source(
-                        self.app_subject_name_id_template or self.app_user_name_template
-                    )
-                ),
-                source_properties=source_properties,
-                assignment_source=(
-                    "direct_assignment" if self.scope == "USER" else "group_assignment"
-                ),
+        evidence = saml_application_assertion_evidence(
+            self,
+            claim_mappings=lookup.saml_claim_mappings(self.app_id),
+            source_profile=source_profile,
+            group_membership=partial(lookup.user_group_membership, self.id),
+            aws_sources=(
+                read_aws_role_sources(lookup, self.app_id, self.id, self.app_settings)
+                if self.app_name == AppName.AWS_ACCOUNT_FEDERATION
+                else None
             ),
         )
-        for claim_value in evidence["claim_values"]:
-            yield Edge(
-                kind=ek.SAML_HAS_CLAIM_VALUE,
-                start=OktaOwnedEdgePath(value=self.id, match_by="id"),
-                end=OktaOwnedEdgePath(value=claim_value["mapping_id"], match_by="id"),
-                properties=SamlResolutionValueEdgeProperties(
-                    traversable=False,
-                    match_values=claim_value["match_values"],
-                    canonical_match_values=claim_value["canonical_match_values"],
-                    unsafe_match_values=claim_value["unsafe_match_values"],
-                    source_property=claim_value["source_property"],
-                    incomplete=claim_value["incomplete"],
-                    incomplete_reason=claim_value.get("incomplete_reason"),
-                ),
-            )
+        source_properties = evidence["source_properties"]
+        yield from outbound_assignment_edges(
+            lookup,
+            user_id=self.id,
+            app_id=self.app_id,
+            app_name=self.app_name,
+            scope=self.scope,
+            source_field=(
+                source_properties[0]
+                if len(source_properties) == 1
+                else saml_match_source(
+                    self.app_subject_name_id_template or self.app_user_name_template
+                )
+            ),
+            evidence=evidence,
+        )
 
     @property
     def edges(self) -> Iterator[Edge]:

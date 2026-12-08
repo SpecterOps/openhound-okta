@@ -11,7 +11,6 @@ import logging
 from collections.abc import Iterable, Iterator
 from functools import cached_property
 
-from openhound.core.asset import BaseAsset
 from openhound.core.models.entries_dataclass import Edge, EdgePath
 from openhound_saml_producer import (
     CONFLICTING_ACCOUNT_RECORDS,
@@ -22,7 +21,6 @@ from openhound_saml_producer import (
     AccountFact,
     BuildWarning,
     IssuerFact,
-    Producer,
     RouteFact,
     SamlNode,
     ServiceProviderFact,
@@ -51,13 +49,22 @@ from openhound_saml_producer.sp import (
 )
 from pydantic import ConfigDict, Field, PrivateAttr
 
-from openhound_okta.graph import SAML_SOURCE_KIND, OktaOwnedEdgePath
+from openhound_okta.graph import OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
 from openhound_okta.lookup import InboundAccount, OktaLookup
 from openhound_okta.main import app
+from openhound_okta.models.saml_common import (
+    ISSUER_OMITTED_INVALID_VALUE,
+    PRODUCER,
+    ROUTE_OMITTED_INVALID_ENDPOINT,
+    ROUTE_OMITTED_MISSING_ROW,
+    SamlAsset,
+    environment_id,
+    usable,
+)
+from openhound_okta.models.saml_outbound import SamlAssertionConsumerService
 from openhound_okta.models.saml import (
-    SamlAssertionConsumerService,
     inbound_rule,
     normalize_okta_account_state,
     saml_account_resolution_rule_id,
@@ -67,22 +74,12 @@ from openhound_okta.models.saml import (
 
 logger = logging.getLogger(__name__)
 
-INBOUND_PRODUCER = Producer(
-    name="okta",
-    extension="openhound-okta",
-    prefix="okta_",
-    technology="okta",
-    source_kind=SAML_SOURCE_KIND,
-)
 LINK_SOURCE = "GET /api/v1/idps/{idpId}/users"
 """The API call that proves a direct link between an IdP and an account."""
 
 # Codes that the library has no standard value for. The prefix is the one that
 # the producer registered for this extension.
-ISSUER_OMITTED_INVALID_VALUE = "okta_issuer_omitted_invalid_value"
 PROVIDER_EVIDENCE_REPEATED_ROWS = "okta_provider_evidence_repeated_rows"
-ROUTE_OMITTED_INVALID_ENDPOINT = "okta_route_omitted_invalid_endpoint"
-ROUTE_OMITTED_MISSING_ROW = "okta_route_omitted_missing_row"
 RULE_OMITTED_MISSING_ROW = "okta_rule_omitted_missing_row"
 RULE_OMITTED_CONFLICTING_ROWS = "okta_rule_omitted_conflicting_rows"
 RULE_OMITTED_UNSUPPORTED_POLICY = "okta_rule_omitted_unsupported_policy"
@@ -93,23 +90,6 @@ _LINK_FAMILIES = (
     AccountField.ENTRA_OBJECT_ID,
     AccountField.SCOPED_EXACT,
 )
-
-
-def environment_id(lookup: OktaLookup) -> str:
-    """Return the ID of the Okta organization node, the environment of every fact."""
-    org_id = lookup.org_id()
-    if not org_id:
-        raise ValueError("Okta organization ID is required for inbound SAML facts")
-    return org_id.upper()
-
-
-def usable(value: str) -> bool:
-    """Tell whether the library accepts a value as part of a node ID.
-
-    SAML Core 2.0, section 1.3.1: a string has one non-whitespace character.
-    The library also rejects a line feed, so one bad row cannot stop a run.
-    """
-    return bool(value.strip()) and "\n" not in value
 
 
 def inbound_assertion_field(expression: str) -> str | None:
@@ -292,7 +272,7 @@ class InboundFacts:
                 yield fact
 
         for edge in service_provider_account_edges(
-            INBOUND_PRODUCER, self.provider, facts(), on_warning=_log_warning
+            PRODUCER, self.provider, facts(), on_warning=_log_warning
         ):
             if edge.kind == ek.SAML_HAS_ACCOUNT and isinstance(edge.end, EdgePath):
                 if edge.end.value in login_only:
@@ -387,17 +367,10 @@ def account_fact(account: InboundAccount, *, with_rule: bool) -> AccountFact | N
     )
 
 
-class _InboundAsset(BaseAsset):
-    """Base of the inbound assets. Their lookup is the one of this source."""
-
-    # Typed as in role_assignment.py: OpenHound sets it when it converts a row.
-    _lookup: OktaLookup = PrivateAttr()
-
-
 @app.asset(
     node=NODE_DEFS[NodeKind.ISSUER],
 )
-class SamlTrustedIssuer(_InboundAsset):
+class SamlTrustedIssuer(SamlAsset):
     """Row of an issuer that an inbound IdP trusts. The node is shared."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -411,7 +384,7 @@ class SamlTrustedIssuer(_InboundAsset):
         if not usable(self.entity_id):
             return None
         return issuer_node(
-            INBOUND_PRODUCER,
+            PRODUCER,
             environment_id(self._lookup),
             IssuerFact(entity_id=self.entity_id),
         )
@@ -434,7 +407,7 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
         if not (usable(self.acs_url) and usable(self.sp_entity_id)):
             return None
         return acs_node(
-            INBOUND_PRODUCER,
+            PRODUCER,
             environment_id(self._lookup),
             RouteFact(acs_url=self.acs_url, sp_entity_id=self.sp_entity_id),
         )
@@ -453,7 +426,7 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
         *edge_defs(NodeKind.ACCOUNT_RESOLUTION_RULE, native_kind=nk.IDP),
     ],
 )
-class SamlServiceProvider(_InboundAsset):
+class SamlServiceProvider(SamlAsset):
     """The service provider that an inbound Okta IdP implements.
 
     This asset writes every edge of the provider: its issuer, its routes, its
@@ -482,7 +455,7 @@ class SamlServiceProvider(_InboundAsset):
 
     @property
     def as_node(self) -> SamlNode:
-        return service_provider_node(INBOUND_PRODUCER, self._facts.provider)
+        return service_provider_node(PRODUCER, self._facts.provider)
 
     @property
     def edges(self) -> Iterator[Edge]:
@@ -490,7 +463,7 @@ class SamlServiceProvider(_InboundAsset):
         if facts.repeated:
             return
         edges, warnings = service_provider_edges(
-            INBOUND_PRODUCER,
+            PRODUCER,
             facts.provider,
             native=OktaOwnedEdgePath(value=self.idp_id, match_by="id"),
             trusted_issuer=facts.issuer,
@@ -520,7 +493,7 @@ def _proven_rule_field(lookup: OktaLookup, idp_id: str) -> str | None:
 
 
 @app.asset(node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE])
-class SamlAccountResolutionRule(_InboundAsset):
+class SamlAccountResolutionRule(SamlAsset):
     """Row of the account resolution rule of an inbound IdP.
 
     The provider asset writes the edges of the rule.
@@ -544,7 +517,7 @@ class SamlAccountResolutionRule(_InboundAsset):
         fact = provider_fact(
             self._lookup, self.idp_id, self.idp_name, assertion_field=field
         )
-        return account_resolution_rule_node(INBOUND_PRODUCER, fact, fact.rules[0])
+        return account_resolution_rule_node(PRODUCER, fact, fact.rules[0])
 
     @property
     def edges(self) -> Iterable[Edge]:
@@ -554,7 +527,7 @@ class SamlAccountResolutionRule(_InboundAsset):
 @app.asset(
     node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_FIELD],
 )
-class SamlAccountResolutionField(_InboundAsset):
+class SamlAccountResolutionField(SamlAsset):
     """Row of the login field that the rule of an inbound IdP reads."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -571,7 +544,7 @@ class SamlAccountResolutionField(_InboundAsset):
         if _proven_rule_field(lookup, self.idp_id) is None:
             return None
         return account_resolution_field_node(
-            INBOUND_PRODUCER,
+            PRODUCER,
             provider_fact(lookup, self.idp_id, self.idp_name),
             self.account_field_name,
         )

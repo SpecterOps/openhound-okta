@@ -1,0 +1,192 @@
+"""Outbound SAML facts: the graph that the library builds from collected rows."""
+
+import logging
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import pytest
+from openhound_saml_producer.testing.conformance import assert_conformant
+
+from openhound_okta.kinds import edges as ek
+from openhound_okta.models.saml import (
+    saml_acs_rows,
+    saml_claim_mapping_rows,
+    saml_issuer_row,
+)
+from openhound_okta.models.saml_common import PRODUCER
+from openhound_okta.models.saml_outbound import (
+    SamlAssertionConsumerService,
+    SamlClaimMapping,
+    SamlIssuer,
+    outbound_assignment_edges,
+)
+from tests.test_saml import (
+    _SamlLookup,
+    _application,
+    _application_user,
+    _claim_mapping,
+    _provider,
+)
+
+
+def _without_none(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _without_none(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_without_none(v) for v in value]
+    return value
+
+
+def _convert(app: Any, tmp_path: Path) -> tuple[list[dict], list[dict]]:
+    """Convert the rows of one application and check the output."""
+    provider = _provider(app, tmp_path)
+    assets: list[Any] = [provider]
+    for model, rows in (
+        (SamlIssuer, [saml_issuer_row(app)]),
+        (SamlAssertionConsumerService, saml_acs_rows(app)),
+        (SamlClaimMapping, saml_claim_mapping_rows(app)),
+    ):
+        for row in rows:
+            if row:
+                asset = model.model_validate(row)
+                asset._lookup = provider._lookup
+                assets.append(asset)
+    nodes = [asdict(asset.as_node) for asset in assets if asset.as_node]
+    edges = [asdict(edge) for asset in assets for edge in asset.edges]
+    nodes, edges = _without_none(nodes), _without_none(edges)
+    assert (
+        assert_conformant(
+            {"graph": {"nodes": nodes, "edges": edges}}, producer=PRODUCER
+        )
+        == []
+    )
+    keys = [(e["start"]["value"], e["kind"], e["end"]["value"]) for e in edges]
+    assert len(keys) == len(set(keys)), "one edge for each start, kind, and end"
+    return nodes, edges
+
+
+def _provider_node(nodes: list[dict]) -> dict:
+    return next(n for n in nodes if "SAML_FederationProvider" in n["kinds"])[
+        "properties"
+    ]
+
+
+def test_outbound_graph_is_conformant_and_has_one_edge_for_each_route(
+    tmp_path: Path,
+) -> None:
+    # The Single sign-on URL is repeated as an additional endpoint. It is one route.
+    url = "https://sp.example.test/saml/consume"
+    app = _application(
+        settings={
+            "app": {},
+            "signOn": {
+                "idpIssuer": "http://www.okta.com/exk123",
+                "ssoAcsUrl": url,
+                "audience": "https://sp.example.test/saml",
+                "acsEndpoints": [{"url": url, "index": 2, "binding": "HTTP-POST"}],
+            },
+        }
+    )
+
+    nodes, edges = _convert(app, tmp_path)
+
+    (route,) = [e for e in edges if e["kind"] == ek.SAML_ISSUES_ASSERTIONS_TO]
+    # One row states the index and the binding, so the route keeps them.
+    assert (route["properties"]["index"], route["properties"]["binding"]) == (
+        2,
+        "HTTP-POST",
+    )
+    assert route["properties"]["is_default"] is True
+    assert "omitted_facts" not in _provider_node(nodes)
+
+
+def test_rows_of_one_endpoint_that_disagree_leave_the_property_out(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    url = "https://sp.example.test/saml/consume"
+    app = _application(
+        settings={
+            "app": {},
+            "signOn": {
+                "idpIssuer": "http://www.okta.com/exk123",
+                "audience": "https://sp.example.test/saml",
+                "acsEndpoints": [{"url": url, "index": 1}, {"url": url, "index": 2}],
+            },
+        }
+    )
+
+    with caplog.at_level(logging.WARNING):
+        nodes, edges = _convert(app, tmp_path)
+
+    (route,) = [e for e in edges if e["kind"] == ek.SAML_ISSUES_ASSERTIONS_TO]
+    assert "index" not in route["properties"]
+    assert "omitted_facts" not in _provider_node(nodes)
+    assert "route_properties_differ" in caplog.text
+
+
+def test_provider_names_the_facts_that_it_omits(tmp_path: Path) -> None:
+    app = _application(
+        settings={
+            "app": {},
+            "signOn": {"idpIssuer": "http://www.okta.com/${org.externalKey}"},
+        }
+    )
+
+    nodes, edges = _convert(app, tmp_path)
+
+    assert _provider_node(nodes)["omitted_facts"] == [
+        "okta_issuer_omitted_no_concrete_value",
+        "okta_route_omitted_missing_evidence",
+    ]
+    assert [e["kind"] for e in edges] == [ek.SAML_IMPLEMENTS]
+
+
+def test_a_claim_value_over_the_limit_is_written_without_its_values(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    roles = [f"arn:aws:iam::1:role/r{i}" for i in range(257)]
+    evidence = {
+        "match_values": [], "unsafe_match_values": [], "source_properties": [],
+        "incomplete_match_value_fields": [], "incomplete_reason": None,
+        **{name: [] for name in ("email_match_values", "upn_match_values", "entra_object_id_match_values", "scoped_exact_match_values")},
+        "claim_values": [{
+            "mapping_id": "okta:saml:claim-mapping:0oa_saml:1", "match_values": roles,
+            "canonical_match_values": roles, "unsafe_match_values": [], "incomplete": False,
+            "source_property": None,
+        }],
+    }  # fmt: skip
+
+    with caplog.at_level(logging.WARNING):
+        edges = list(
+            outbound_assignment_edges(
+                _SamlLookup(), user_id="00u_saml_user", app_id="0oa_saml", app_name="custom_saml",
+                scope="USER", source_field=None, evidence=evidence,
+            )
+        )  # fmt: skip
+
+    claim = next(e for e in edges if e.kind == ek.SAML_HAS_CLAIM_VALUE).properties
+    assert claim.match_values == [] and claim.canonical_match_values == []
+    assert (
+        claim.incomplete is True and claim.incomplete_reason == "value_list_over_limit"
+    )
+    assert "value_list_over_limit" in caplog.text
+
+
+def test_an_eligibility_edge_without_values_is_not_logged_for_each_assignment(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app_user = _application_user(app_status="ACTIVE")
+    app_user._lookup = _SamlLookup(
+        status="ACTIVE",
+        source_profile={"login": "a"},
+        claim_mappings=(
+            _claim_mapping(0, expression="${user.nope}", source_property="user.nope"),
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        edges = list(app_user.edges)
+
+    assert ek.SAML_ELIGIBLE_FOR in [e.kind for e in edges]
+    assert "match_values_empty" not in caplog.text
