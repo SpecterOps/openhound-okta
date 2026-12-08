@@ -10,7 +10,6 @@ A bad row of one object never stops the conversion.
 import logging
 from collections.abc import Iterable, Iterator
 from functools import cached_property
-from itertools import batched
 
 from openhound.core.asset import BaseAsset
 from openhound.core.models.entries_dataclass import Edge, EdgePath
@@ -46,6 +45,7 @@ from openhound_saml_producer.shared import acs_node, issuer_node
 from openhound_saml_producer.sp import (
     account_resolution_field_node,
     account_resolution_rule_node,
+    service_provider_account_edges,
     service_provider_edges,
     service_provider_node,
 )
@@ -76,8 +76,6 @@ INBOUND_PRODUCER = Producer(
 )
 LINK_SOURCE = "GET /api/v1/idps/{idpId}/users"
 """The API call that proves a direct link between an IdP and an account."""
-ACCOUNT_BATCH_SIZE = 500
-"""Accounts per library call. The library builds each call's edges in a list."""
 
 # Codes that the library has no standard value for. The prefix is the one that
 # the producer registered for this extension.
@@ -257,61 +255,44 @@ class InboundFacts:
         return list(routes.values())
 
     def account_edges(self, lookup: OktaLookup) -> Iterator[Edge]:
-        """Stream the account edges of the provider, one batch at a time."""
-        accounts = lookup.iter_inbound_accounts(
-            self.idp_id, with_rule=bool(self.provider.rules)
-        )
-        for batch in batched(accounts, ACCOUNT_BATCH_SIZE):
-            yield from self._batch_edges(batch)
-
-    def _batch_edges(self, batch: tuple[InboundAccount, ...]) -> Iterator[Edge]:
-        """Build the account and login edges of one batch of accounts."""
-        facts: list[AccountFact] = []
+        """Stream the account edges of the provider, one account at a time."""
         # A user that Okta linked to the provider is not a rule candidate, even
         # when the link gives no usable evidence. Such an account keeps only its
-        # login edge.
+        # login edge. The library gives its account edge before its login edges.
         login_only: set[str] = set()
-        for account in batch:
-            fact = account_fact(account, with_rule=bool(self.provider.rules))
-            if fact is None:
-                continue
-            facts.append(fact)
-            if account.link and not fact.direct_binding and not fact.incomplete_reason:
-                login_only.add(account.id.upper())
-        edges, warnings = service_provider_edges(
-            INBOUND_PRODUCER,
-            self.provider,
-            native=None,
-            trusted_issuer=None,
-            routes=(),
-            accounts=facts,
-        )
-        _log_warnings(warnings)
-        for edge in edges:
-            if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE:
-                yield edge
-            elif (
-                edge.kind == ek.SAML_HAS_ACCOUNT
-                and isinstance(edge.end, EdgePath)
-                and edge.end.value not in login_only
+
+        def facts() -> Iterator[AccountFact]:
+            for account in lookup.iter_inbound_accounts(
+                self.idp_id, with_rule=bool(self.provider.rules)
             ):
-                yield edge
+                fact = account_fact(account, with_rule=bool(self.provider.rules))
+                if fact is None:
+                    continue
+                if (
+                    account.link
+                    and not fact.direct_binding
+                    and not fact.incomplete_reason
+                ):
+                    login_only.add(account.id.upper())
+                yield fact
+
+        for edge in service_provider_account_edges(
+            INBOUND_PRODUCER, self.provider, facts(), on_warning=_log_warning
+        ):
+            if edge.kind == ek.SAML_HAS_ACCOUNT and isinstance(edge.end, EdgePath):
+                if edge.end.value in login_only:
+                    login_only.discard(edge.end.value)
+                    continue
+            yield edge
 
 
-_QUIET_WARNINGS = frozenset(
-    {WarningCode.RULE_FIELD_HAS_NO_ACCOUNT_VALUES, WarningCode.ACCOUNT_STATE_UNKNOWN}
-)
+def _log_warning(warning: BuildWarning) -> None:
+    """Log a library warning, except an account state that the contract lacks.
 
-
-def _log_warnings(warnings: Iterable[BuildWarning]) -> None:
-    """Log the library's warnings, except two that are not problems of the data.
-
-    Each call sees only one batch of accounts, so a field can lack values in it.
-    Okta also has more account states than the contract, so many accounts warn.
+    Okta has more account states than the contract, so many accounts would warn.
     """
-    for warning in warnings:
-        if warning.code not in _QUIET_WARNINGS:
-            log_build_warning(logger, warning)
+    if warning.code != WarningCode.ACCOUNT_STATE_UNKNOWN:
+        log_build_warning(logger, warning)
 
 
 def account_fact(account: InboundAccount, *, with_rule: bool) -> AccountFact | None:
@@ -496,8 +477,10 @@ class SamlServiceProvider(_InboundAsset):
             native=OktaOwnedEdgePath(value=self.idp_id, match_by="id"),
             trusted_issuer=facts.issuer,
             routes=facts.routes,
+            accounts=None,
         )
-        _log_warnings(warnings)
+        for warning in warnings:
+            _log_warning(warning)
         yield from edges
         yield from facts.account_edges(self._lookup)
 

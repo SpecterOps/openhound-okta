@@ -14,7 +14,7 @@ dependencies = [
     "defusedxml>=0.7.1",
     "joserfc>=1.6.3",
     "openhound>=0.5.1",
-    "openhound-saml-producer==0.5.0rc3",
+    "openhound-saml-producer==0.5.0rc4",
 ]
 
 [build-system]
