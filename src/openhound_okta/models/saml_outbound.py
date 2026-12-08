@@ -239,13 +239,17 @@ class ProviderFacts:
                 self._omit(ROUTE_OMITTED_MISSING_EVIDENCE, diagnostic)
 
 
+# The library declares the edges of a provider and of its users in one call. The
+# assignment asset writes the user edges, so it declares them.
+_PROVIDER_EDGE_DEFS = edge_defs(
+    NodeKind.FEDERATION_PROVIDER, native_kind=nk.APPLICATION, principal_kinds=[nk.USER]
+)
+ASSIGNMENT_EDGE_DEFS = [d for d in _PROVIDER_EDGE_DEFS if d.start == nk.USER]
+
+
 @app.asset(
     node=NODE_DEFS[NodeKind.FEDERATION_PROVIDER],
-    edges=edge_defs(
-        NodeKind.FEDERATION_PROVIDER,
-        native_kind=nk.APPLICATION,
-        principal_kinds=[nk.USER],
-    ),
+    edges=[d for d in _PROVIDER_EDGE_DEFS if d.start != nk.USER],
 )
 class SamlFederationProvider(SamlAsset):
     """The SAML identity provider that an Okta application implements.
