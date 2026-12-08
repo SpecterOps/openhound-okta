@@ -31,7 +31,7 @@ from .realm import Realm
 from .resource import Resource
 from .resource_set import ResourceSet
 from .resource_set_role_assignment import ResourceSetRoleAssignment
-from .saml import (
+from .saml_outbound import (
     SamlAssertionConsumerService,
     SamlClaimMapping,
     SamlFederationProvider,

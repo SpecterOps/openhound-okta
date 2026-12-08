@@ -3,16 +3,14 @@ from datetime import datetime
 from typing import Any
 
 from openhound.core.asset import BaseAsset, EdgeDef
-from openhound.core.models.entries_dataclass import Edge, EdgeProperties
+from openhound.core.models.entries_dataclass import Edge, EdgePath, EdgeProperties
 from pydantic import ConfigDict, Field
 
 from openhound_okta.graph import OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek, nodes as nk
 from openhound_okta.main import app
-from openhound_okta.models.saml import (
-    SamlPrincipalSetEligibilityEdgeProperties,
-    saml_provider_id,
-)
+from openhound_okta.models.saml import SamlPrincipalSetEligibilityEdgeProperties
+from openhound_okta.models.saml_common import federation_provider_id
 from openhound_okta.saml_eligibility import (
     SAML_GROUP_ELIGIBILITY_MODE_SHADOW,
     SAML_GROUP_ELIGIBILITY_PROFILE,
@@ -140,10 +138,11 @@ class GroupAssignedApp(BaseAsset):
             raise RuntimeError(
                 "SAML group eligibility conversion requires an Okta tenant domain"
             )
+        provider_id = federation_provider_id(environment_id, self.id)
         identity = derive_saml_group_eligibility_identity(
             source_id=f"source://openhound-okta/{environment_id}",
             authority_id=f"https://{tenant_domain.lower()}",
-            federation_provider_id=saml_provider_id(self.id).upper(),
+            federation_provider_id=provider_id.upper(),
             assigned_group_ids=assigned_group_ids,
             group_id=group_id,
         )
@@ -151,7 +150,7 @@ class GroupAssignedApp(BaseAsset):
         yield Edge(
             kind=ek.SAML_ELIGIBLE_FOR,
             start=OktaOwnedEdgePath(value=self.group_id, match_by="id"),
-            end=OktaOwnedEdgePath(value=saml_provider_id(self.id), match_by="id"),
+            end=EdgePath(value=provider_id, match_by="id"),
             properties=SamlPrincipalSetEligibilityEdgeProperties(
                 traversable=False,
                 schema_contract_version=SAML_V0_4_CONTRACT_VERSION,
