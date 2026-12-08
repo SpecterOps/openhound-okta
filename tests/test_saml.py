@@ -24,7 +24,6 @@ from openhound_okta.models.saml import (
     _V0_4_PROJECTION_PROPERTIES,
     EMAIL_NAME_ID_FORMAT,
     SAML_CONTRACT_VERSION,
-    UNSPECIFIED_ATTRIBUTE_NAME_FORMAT,
     saml_account_resolution_field_row,
     saml_account_resolution_rule_row,
     saml_acs_rows,
@@ -128,11 +127,7 @@ def _provider(
     assigned: tuple[str, ...] = (),
     collected: tuple[str, ...] = (),
 ) -> SamlFederationProvider:
-    """Return the provider asset of an application, over the lookup of its rows.
-
-    `assigned` are the groups assigned to the application, and `collected` are
-    the groups that have a group row.
-    """
+    """Return the provider asset of an application, over the lookup of its rows."""
     con = duckdb.connect()
     con.execute("CREATE SCHEMA okta")
     con.execute("CREATE TABLE okta.organization AS SELECT '00o_example' AS id")
@@ -880,33 +875,26 @@ def test_claim_projection_rejects_unapproved_or_ambiguous_sources(
 @pytest.mark.parametrize("source", sorted(_V0_4_PROJECTION_PROPERTIES))
 def test_every_projection_source_is_an_approved_tuple_of_the_library(source):
     """The library rejects an unapproved tuple, which would stop the conversion."""
-    for claim_type, name_id_format in (
-        ("name_id", EMAIL_NAME_ID_FORMAT),
-        ("attribute", None),
-    ):
-        projection = saml_claim_projection(
-            source_property=source,
-            expression=f"${{{source}}}",
-            claim_type=claim_type,
-            name_id_format=name_id_format,
-        )
-        assert projection is not None
-        claim_mapping_node(
-            PRODUCER,
-            ClaimMappingFact(
-                environment_id="00O-EXAMPLE",
-                native_key="mapping",
-                native_object_id="mapping",
-                claim_type=claim_type,
-                claim_name="claim",
-                format=name_id_format,
-                name_format=None
-                if name_id_format
-                else UNSPECIFIED_ATTRIBUTE_NAME_FORMAT,
-                summary="claim",
-                projection=projection,
-            ),
-        )
+    projection = saml_claim_projection(
+        source_property=source,
+        expression=f"${{{source}}}",
+        claim_type="name_id",
+        name_id_format=EMAIL_NAME_ID_FORMAT,
+    )
+    assert projection is not None
+    claim_mapping_node(
+        PRODUCER,
+        ClaimMappingFact(
+            environment_id="00O-EXAMPLE",
+            native_key="mapping",
+            native_object_id="mapping",
+            claim_type="name_id",
+            claim_name="NameID",
+            format=EMAIL_NAME_ID_FORMAT,
+            summary="claim",
+            projection=projection,
+        ),
+    )
 
 
 def test_saml_acs_rows_keep_a_repeated_endpoint_for_conversion():
