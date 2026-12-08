@@ -105,6 +105,38 @@ user assignment, `group_assignment` for a group assignment) and the extra
 `okta_mapping_origin`. The provider node has `okta_app_name` and
 `okta_app_status`.
 
+## v0.4 shadow SAML output
+
+The setting `saml_group_eligibility_mode` is `expanded` by default. The shadow
+mode adds three v0.4 facts. It changes none of the other output. The expanded
+user edges of the application stay in the graph, so the shadow facts give no
+sign-in path.
+
+- **Group grants.** For each active SAML application, the provider asset writes
+  one `SAML_EligibleFor` edge from each assigned `Okta_Group` to the provider.
+  The profile is `openhound_okta_group_membership_v1`: the group node is the set,
+  and the `Okta_MemberOf` edges give the members. The library builds the edges
+  (`set_grant_edges`). All five coverage values are `unproven`, and the policy is
+  `static_incomplete`. The correlator then keeps the expanded user edges as the
+  authority.
+- **Reachability.** Each `Okta_User` node has `saml_principal_reachability_state`.
+  `ACTIVE`, `PROVISIONED`, `PASSWORD_EXPIRED`, and `RECOVERY` give `enabled`.
+  `LOCKED_OUT`, `SUSPENDED`, `DEPROVISIONED`, and `STAGED` give `blocked`. Any
+  other status gives `unknown`.
+- **Projection.** A claim mapping that is a direct `source.*` or `user.*` field
+  has the projection properties. A transform or an `appuser.*` value has none.
+
+The identity keys of a grant come from every group of the policy. If the
+collector cannot write the whole policy, it writes no grant for the application.
+The provider node then has one code in `omitted_facts`, and the collector writes
+one log line with the application ID. The expanded user edges of the application
+stay.
+
+| Code | Case |
+| --- | --- |
+| `okta_set_grants_omitted_missing_row` | An assigned group has no collected group row. |
+| `okta_set_grants_omitted_over_limit` | More than 4,096 groups are assigned. The contract does not allow more. |
+
 ## SAML attribute values from group expressions
 
 A SAML attribute statement can list expressions that each test one group and
