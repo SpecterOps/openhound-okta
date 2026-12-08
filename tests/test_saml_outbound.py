@@ -38,9 +38,19 @@ def _without_none(value: Any) -> Any:
     return value
 
 
-def _convert(app: Any, tmp_path: Path) -> tuple[list[dict], list[dict]]:
-    """Convert the rows of one application and check the output."""
-    provider = _provider(app, tmp_path)
+def _convert(
+    app: Any, tmp_path: Path, *, shadow: bool = False, **groups: tuple[str, ...]
+) -> tuple[list[dict], list[dict]]:
+    """Convert the rows of one application and check the output.
+
+    `groups` (`assigned`, `collected`) go to the provider. `shadow` sets the mode.
+    """
+    provider = _provider(app, tmp_path, **groups)
+    if shadow:
+        provider._extras = {
+            "tenant": "Example.Okta.Test",
+            "saml_group_eligibility_mode": "shadow",
+        }
     assets: list[Any] = [provider]
     for model, rows in (
         (SamlIssuer, [saml_issuer_row(app)]),
@@ -195,3 +205,55 @@ def test_an_eligibility_edge_without_values_is_not_logged_for_each_assignment(
 
     assert ek.SAML_ELIGIBLE_FOR in [e.kind for e in edges]
     assert "match_values_empty" not in caplog.text
+
+
+def _grants(edges: list[dict]) -> list[str]:
+    """Return the start IDs of the v0.4 group grants."""
+    return [
+        e["start"]["value"]
+        for e in edges
+        if e["kind"] == ek.SAML_ELIGIBLE_FOR
+        and e["properties"].get("eligibility_subject_type") == "principal_set"
+    ]
+
+
+def test_shadow_provider_writes_one_grant_for_each_assigned_group(
+    tmp_path: Path,
+) -> None:
+    app = _application()
+    groups = {"assigned": ("00g-b", "00g-a"), "collected": ("00g-a", "00g-b")}
+
+    _, edges = _convert(app, tmp_path, shadow=True, **groups)
+    _, expanded = _convert(app, tmp_path, **groups)
+
+    assert _grants(edges) == ["00G-A", "00G-B"]
+    assert _grants(expanded) == []
+
+
+@pytest.mark.parametrize(
+    ("code", "groups"),
+    [
+        (
+            "okta_set_grants_omitted_missing_row",
+            {"assigned": ("00g-a", "00g-b"), "collected": ("00g-a",)},
+        ),
+        (
+            "okta_set_grants_omitted_over_limit",
+            {"assigned": tuple(f"00g-{i}" for i in range(4097))},
+        ),
+    ],
+)
+def test_a_policy_that_cannot_be_written_whole_gives_no_grants(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    code: str,
+    groups: dict[str, tuple[str, ...]],
+) -> None:
+    groups.setdefault("collected", groups["assigned"])
+    with caplog.at_level(logging.WARNING):
+        nodes, edges = _convert(_application(), tmp_path, shadow=True, **groups)
+
+    assert _grants(edges) == []
+    assert _provider_node(nodes)["omitted_facts"] == [code]
+    assert f"reason={code} kind=Okta_Application id=0oa_saml" in caplog.text
+    assert ek.SAML_IMPLEMENTS in [e["kind"] for e in edges]

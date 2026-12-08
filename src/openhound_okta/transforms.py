@@ -62,8 +62,10 @@ SAML_FILES: Final[tuple[str, ...]] = (
     "91_saml_inbound_users.sql",
     "92_saml_inbound_links.sql",
     "93_ensure_saml_outbound_tables.sql",
+    "94_saml_group_assignment_sets.sql",
 )
-"""Complete the SAML tables, then group the inbound user and link rows."""
+"""Complete the SAML tables, then group the inbound user and link rows and the
+group assignments of each application."""
 
 
 def ensure_users_id_index(

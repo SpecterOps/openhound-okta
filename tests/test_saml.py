@@ -7,7 +7,9 @@ from typing import Any
 import duckdb
 import pytest
 
-from openhound_saml_producer.contract import NodeKind
+from openhound_saml_producer.contract import CONTRACT_VERSION_V0_4, NodeKind
+from openhound_saml_producer.facts import ClaimMappingFact
+from openhound_saml_producer.idp import claim_mapping_node
 from openhound_saml_producer.identity import owned_id
 
 from openhound_okta.lookup import USER_SAML_CONTEXT_CACHE_MAXSIZE, OktaLookup
@@ -17,9 +19,12 @@ from openhound_okta.models.application import Application
 from openhound_okta.models.application_users import ApplicationUser
 from openhound_okta.models.idp import IdentityProvider
 from openhound_okta.models.idp_user import IDPUser
+from openhound_okta.models.saml_common import PRODUCER
 from openhound_okta.models.saml import (
+    _V0_4_PROJECTION_PROPERTIES,
     EMAIL_NAME_ID_FORMAT,
     SAML_CONTRACT_VERSION,
+    UNSPECIFIED_ATTRIBUTE_NAME_FORMAT,
     saml_account_resolution_field_row,
     saml_account_resolution_rule_row,
     saml_acs_rows,
@@ -52,8 +57,9 @@ from openhound_okta.saml_aws_account_federation import (
     plan_group_mapping,
     role_value,
 )
-from openhound_okta.transforms import aws_role_sources, group_filter_matches
-from openhound_okta.saml_eligibility import SAML_V0_4_CONTRACT_VERSION
+from openhound_okta.saml_aws_group_mapping import group_filter_matches
+from openhound_okta.sql_queries import read_sql
+from openhound_okta.transforms import transforms
 from openhound_okta.saml_group_expression import parse_fixed_value, parse_group_tests
 from openhound_okta.oin_routes import registry as oin_route_registry
 from openhound_okta.oin_routes.contract import (
@@ -116,11 +122,29 @@ class _ApplicationLookup:
         return None
 
 
-def _provider(app: Application, tmp_path: Path) -> SamlFederationProvider:
-    """Return the provider asset of an application, over the lookup of its rows."""
+def _provider(
+    app: Application,
+    tmp_path: Path,
+    assigned: tuple[str, ...] = (),
+    collected: tuple[str, ...] = (),
+) -> SamlFederationProvider:
+    """Return the provider asset of an application, over the lookup of its rows.
+
+    `assigned` are the groups assigned to the application, and `collected` are
+    the groups that have a group row.
+    """
     con = duckdb.connect()
     con.execute("CREATE SCHEMA okta")
     con.execute("CREATE TABLE okta.organization AS SELECT '00o_example' AS id")
+    con.execute("CREATE TABLE okta.groups (id VARCHAR)")
+    con.execute("CREATE TABLE okta.group_assigned_apps (id VARCHAR, group_id VARCHAR)")
+    con.execute(
+        "INSERT INTO okta.groups SELECT unnest(?::VARCHAR[])", [list(collected)]
+    )
+    con.execute(
+        "INSERT INTO okta.group_assigned_apps SELECT ?, unnest(?::VARCHAR[])",
+        [app.id, list(assigned)],
+    )
     tables = {
         "saml_issuers": [saml_issuer_row(app)],
         "saml_assertion_consumer_services": saml_acs_rows(app),
@@ -132,7 +156,11 @@ def _provider(app: Application, tmp_path: Path) -> SamlFederationProvider:
             con.execute(
                 f"CREATE TABLE okta.{name} AS SELECT * FROM read_json('{path}')"
             )
-    con.execute(read_sql("93_ensure_saml_outbound_tables.sql", "okta"))
+    for filename in (
+        "93_ensure_saml_outbound_tables.sql",
+        "94_saml_group_assignment_sets.sql",
+    ):
+        con.execute(read_sql(filename, "okta"))
     provider = SamlFederationProvider.model_validate(saml_federation_provider_row(app))
     provider._lookup = OktaLookup(con)
     return provider
@@ -806,7 +834,7 @@ def test_shadow_claim_mapping_declares_only_an_exact_native_projection():
 
     properties = asdict(claim.as_node.properties)
 
-    assert properties["schema_contract_version"] == SAML_V0_4_CONTRACT_VERSION
+    assert properties["schema_contract_version"] == CONTRACT_VERSION_V0_4
     assert properties["principal_value_projection_profile"] == (
         "openhound_okta_principal_property_v1"
     )
@@ -847,6 +875,38 @@ def test_claim_projection_rejects_unapproved_or_ambiguous_sources(
         )
         is None
     )
+
+
+@pytest.mark.parametrize("source", sorted(_V0_4_PROJECTION_PROPERTIES))
+def test_every_projection_source_is_an_approved_tuple_of_the_library(source):
+    """The library rejects an unapproved tuple, which would stop the conversion."""
+    for claim_type, name_id_format in (
+        ("name_id", EMAIL_NAME_ID_FORMAT),
+        ("attribute", None),
+    ):
+        projection = saml_claim_projection(
+            source_property=source,
+            expression=f"${{{source}}}",
+            claim_type=claim_type,
+            name_id_format=name_id_format,
+        )
+        assert projection is not None
+        claim_mapping_node(
+            PRODUCER,
+            ClaimMappingFact(
+                environment_id="00O-EXAMPLE",
+                native_key="mapping",
+                native_object_id="mapping",
+                claim_type=claim_type,
+                claim_name="claim",
+                format=name_id_format,
+                name_format=None
+                if name_id_format
+                else UNSPECIFIED_ATTRIBUTE_NAME_FORMAT,
+                summary="claim",
+                projection=projection,
+            ),
+        )
 
 
 def test_saml_acs_rows_keep_a_repeated_endpoint_for_conversion():
@@ -2592,6 +2652,7 @@ def _plan(settings: AwsFederationSettings, groups: list[GroupRef], app_names=())
                 "INSERT INTO okta.applications VALUES (?, ?)",
                 [source["id"], group.source_app_name],
             )
+    connection.execute(read_sql("70_ensure_aws_source_tables.sql", "okta"))
     return plan_group_mapping(
         settings,
         frozenset(app_names),
@@ -2789,7 +2850,7 @@ def _aws_user(
         "groups (id VARCHAR, profile JSON, _embedded JSON, type VARCHAR"
         + ("" if "groups.source" in omit else ", source JSON")
         + ")",
-        "group_memberships (id VARCHAR, group_id VARCHAR)",
+        "group_memberships (id VARCHAR, group_id VARCHAR, group_has_admin_privilege BOOLEAN)",
         "applications (id VARCHAR, name VARCHAR, settings JSON)",
         "application_users (id VARCHAR, app_id VARCHAR)",
         "group_assigned_apps (id VARCHAR, group_id VARCHAR, assignment_profile JSON)",
@@ -2822,12 +2883,13 @@ def _aws_user(
     if "group_memberships" not in omit:
         for group_id in memberships:
             connection.execute(
-                "INSERT INTO okta.group_memberships VALUES ('00u_saml_user', ?)",
+                "INSERT INTO okta.group_memberships (id, group_id) VALUES ('00u_saml_user', ?)",
                 [group_id],
             )
         for group_id in other_members:
             connection.execute(
-                "INSERT INTO okta.group_memberships VALUES ('00u_other', ?)", [group_id]
+                "INSERT INTO okta.group_memberships (id, group_id) VALUES ('00u_other', ?)",
+                [group_id],
             )
     if "group_assigned_apps" not in omit:
         for group_id, assignment_profile in assignment_profiles:
@@ -2851,7 +2913,7 @@ def _aws_user(
                 )
             ],
         )
-    aws_role_sources(connection)
+    transforms(connection)
     user = _application_user(
         app_name="amazon_aws",
         app_status="ACTIVE",

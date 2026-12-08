@@ -135,26 +135,20 @@ class OktaLookup(LookupManager):
         )
         return res is not None
 
-    @lru_cache
-    def saml_group_assignment_group_ids(self, app_id: str) -> tuple[str, ...]:
-        """Return one app's authoritative group assignments in canonical order."""
+    def saml_group_assignment_set(self, app_id: str) -> tuple[list[str], int] | None:
+        """Return the assigned groups of one application and how many have no group row.
 
-        try:
-            rows = self._find_all_objects(
-                f"""
-                SELECT DISTINCT group_id
-                FROM {self.schema}.group_assigned_apps
-                WHERE id = ?
-                ORDER BY group_id
-                """,
-                [app_id],
-            )
-        except DuckDBError as exc:
-            raise RuntimeError(
-                "SAML group eligibility conversion requires authoritative "
-                "application-group assignments"
-            ) from exc
-        return tuple(group_id for (group_id,) in rows)
+        The result is None when no group is assigned.
+        """
+        rows = self._find_all_objects(
+            f"""
+            SELECT group_ids, missing_group_count
+            FROM {self.schema}.saml_group_assignment_sets
+            WHERE app_id = ?
+            """,
+            [app_id],
+        )
+        return rows[0] if rows else None
 
     @lru_cache
     def application_settings(self, app_id: str) -> str | None:

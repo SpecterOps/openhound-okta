@@ -8,12 +8,12 @@ from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
-from openhound.core.models.entries_dataclass import EdgeProperties
 from openhound_saml_producer.account_resolution import render_rule
 from openhound_saml_producer.contract import ConditionTemplate
 from openhound_saml_producer.facts import (
     AccountResolutionCondition,
     AccountResolutionRuleFact,
+    ClaimProjection,
 )
 
 from openhound_okta.kinds import nodes as nk
@@ -508,7 +508,7 @@ def saml_claim_projection(
     expression: str | None,
     claim_type: str,
     name_id_format: str | None,
-) -> dict[str, str | bool] | None:
+) -> ClaimProjection | None:
     """Return an exact v0.4 native-property projection, if one is approved.
 
     The producer intentionally accepts only direct source/user expressions that
@@ -538,17 +538,15 @@ def saml_claim_projection(
         output = "match_values"
         normalizer = "source_exact_v1"
 
-    return {
-        "principal_value_projection_profile": "openhound_okta_principal_property_v1",
-        "principal_value_source_type": "native_principal_property",
-        "projection_source": source,
-        "principal_node_property": property_name,
-        "projection_predicate": predicate,
-        "projected_match_value_field": output,
-        "projection_normalization_profile": normalizer,
-        "projection_scope": "provider_mapping",
-        "projection_complete": True,
-    }
+    return ClaimProjection(
+        profile_id="openhound_okta_principal_property_v1",
+        source=source,
+        principal_node_property=property_name,
+        predicate=predicate,
+        output=output,
+        normalizer=normalizer,
+        scope="provider_mapping",
+    )
 
 
 def _profile_dict(profile: Any) -> dict[str, Any] | None:
@@ -1685,80 +1683,3 @@ def saml_sp_acs_rows(identity_provider) -> list[dict[str, Any]]:
 
 def saml_match_values(*values: str | None) -> list[str]:
     return _dedupe(list(values))
-
-
-@dataclass
-class SamlPrincipalSetEligibilityEdgeProperties(EdgeProperties):
-    """Non-traversable v0.4 evidence for a native Okta group assignment.
-
-    Attributes:
-        schema_contract_version: Fact-local SAML contract version.
-        eligibility_subject_type: Declares that this fact starts at a principal set.
-        eligibility_expansion_profile: Immutable profile governing native membership.
-        eligibility_identity_mode: Contract identity algorithm used for all keys.
-        eligibility_source_id: Stable source-scoped Okta collection identifier.
-        eligibility_authority_id: Stable Okta authority scope.
-        canonical_policy_identity: Canonical selector and positive operand identity.
-        canonical_branch_identity: Canonical branch identity for the positive selector.
-        eligibility_policy_key: Contract-derived policy UUIDv5 key.
-        eligibility_branch_key: Contract-derived branch UUIDv5 key.
-        eligibility_partition_key: Contract-derived partition UUIDv5 key.
-        eligibility_evidence_key: Contract-derived operand UUIDv5 key.
-        eligibility_basis: Native source of the eligibility decision.
-        selector_operator: Registered positive selector operator.
-        operand_role: Registered policy operand role.
-        policy_evaluability: Current static evaluation capability.
-        policy_branch_count: Number of branches represented by this policy.
-        branch_positive_operand_count: Number of positive operands in this branch.
-        membership_coverage: Completeness of the membership evidence.
-        principal_reachability_coverage: Completeness of lifecycle state evidence.
-        principal_exclusion_coverage: Completeness of principal-specific exceptions.
-        policy_evaluation_coverage: Completeness of policy evaluation evidence.
-        claim_evidence_coverage: Completeness of claim evidence.
-
-    The relationship-context fields (`relationship_context_version` through
-    `native_evidence_refs`) come from `saml_group_eligibility_relationship_context`.
-    """
-
-    schema_contract_version: str
-    eligibility_subject_type: str
-    eligibility_expansion_profile: str
-    eligibility_identity_mode: str
-    eligibility_source_id: str
-    eligibility_authority_id: str
-    canonical_policy_identity: str
-    canonical_branch_identity: str
-    eligibility_policy_key: str
-    eligibility_branch_key: str
-    eligibility_partition_key: str
-    eligibility_evidence_key: str
-    eligibility_basis: str
-    selector_operator: str
-    operand_role: str
-    policy_evaluability: str
-    policy_branch_count: int
-    branch_positive_operand_count: int
-    membership_coverage: str
-    principal_reachability_coverage: str
-    principal_exclusion_coverage: str
-    policy_evaluation_coverage: str
-    claim_evidence_coverage: str
-    relationship_context_version: str
-    name: str
-    displayname: str
-    description: str
-    summary: str
-    relationship_kind: str
-    relationship_category: str
-    source_role: str
-    target_role: str
-    source_technology: str
-    target_technology: str
-    derived: bool
-    producer_extension: str
-    producer_source_kind: str
-    native_relationship_kind: str
-    native_object_id: str
-    source_environmentid: str
-    target_environmentid: str
-    native_evidence_refs: list[str]

@@ -3,6 +3,7 @@ import logging
 from typing import cast
 
 import pytest
+from openhound_saml_producer import REACHABILITY_PROPERTY, REACHABILITY_STATES
 
 from openhound_okta.models import PrivilegedUser, User
 from openhound_okta.models.user import UserProperties
@@ -145,9 +146,13 @@ def test_user_node_falls_back_to_login_when_display_name_is_missing() -> None:
     ("status", "expected"),
     [
         ("ACTIVE", "enabled"),
+        ("PROVISIONED", "enabled"),
         ("PASSWORD_EXPIRED", "enabled"),
+        ("RECOVERY", "enabled"),
         ("LOCKED_OUT", "blocked"),
         ("SUSPENDED", "blocked"),
+        ("DEPROVISIONED", "blocked"),
+        ("STAGED", "blocked"),
         ("UNRECOGNIZED", "unknown"),
     ],
 )
@@ -158,7 +163,8 @@ def test_user_shadow_mode_emits_contract_reachability_state(status, expected):
     properties = user.as_node.properties
 
     assert properties.saml_principal_reachability_state == expected
-    assert asdict(properties)["saml_principal_reachability_state"] == expected
+    assert asdict(properties)[REACHABILITY_PROPERTY] == expected
+    assert expected in REACHABILITY_STATES
 
 
 def test_user_expanded_mode_has_no_v0_4_reachability_property():
