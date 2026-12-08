@@ -259,6 +259,25 @@ def test_link_rows_that_differ_only_in_the_idp_url_give_no_direct_binding(
     assert account["incomplete_reason"] == "conflicting_account_records"
 
 
+def test_link_rows_that_disagree_on_idp_status_keep_the_conflict_mark(
+    tmp_path: Path,
+) -> None:
+    _, edges = _convert(
+        tmp_path,
+        {
+            "users": [_user("00u_a", "a@example.test")],
+            "identity_provider_users": [
+                _link("00u_a", "ext-1"),
+                _link("00u_a", "ext-2") | {"idp_status": "INACTIVE"},
+            ],
+        },
+    )
+
+    account = _accounts(edges, "SAML_HasAccount")["00U_A"]
+    assert account["direct_binding"] is False
+    assert account["incomplete_reason"] == "conflicting_account_records"
+
+
 def test_rule_rows_that_disagree_omit_the_rule(tmp_path: Path) -> None:
     idp = _identity_provider(policy=_automatic_username_policy())
     rule = saml_account_resolution_rule_row(idp)
