@@ -84,6 +84,7 @@ PROVIDER_EVIDENCE_REPEATED_ROWS = "okta_provider_evidence_repeated_rows"
 ROUTE_OMITTED_INVALID_ENDPOINT = "okta_route_omitted_invalid_endpoint"
 ROUTE_OMITTED_MISSING_ROW = "okta_route_omitted_missing_row"
 RULE_OMITTED_MISSING_ROW = "okta_rule_omitted_missing_row"
+RULE_OMITTED_CONFLICTING_ROWS = "okta_rule_omitted_conflicting_rows"
 RULE_OMITTED_UNSUPPORTED_POLICY = "okta_rule_omitted_unsupported_policy"
 
 _ASSERTION_FIELDS = (AssertionField.EMAIL, AssertionField.SCOPED_EXACT)
@@ -209,13 +210,18 @@ class InboundFacts:
             return None
         if not row.account_resolution_rule_id:
             return None
-        expression = lookup.saml_account_resolution_expression(
+        expressions = lookup.saml_account_resolution_expressions(
             row.account_resolution_rule_id
         )
-        if expression is None:
-            self._omit(row.idp_id, RULE_OMITTED_MISSING_ROW)
+        if len(expressions) != 1:
+            self._omit(
+                row.idp_id,
+                RULE_OMITTED_CONFLICTING_ROWS
+                if expressions
+                else RULE_OMITTED_MISSING_ROW,
+            )
             return None
-        if (field := inbound_assertion_field(expression)) is None:
+        if (field := inbound_assertion_field(expressions[0])) is None:
             self._omit(row.idp_id, RULE_OMITTED_UNKNOWN_EXPRESSION)
         return field
 
@@ -431,9 +437,12 @@ class SamlServiceProviderAssertionConsumerService(SamlAssertionConsumerService):
 
 @app.asset(
     node=NODE_DEFS[NodeKind.SERVICE_PROVIDER],
-    edges=edge_defs(
-        NodeKind.SERVICE_PROVIDER, native_kind=nk.IDP, account_kinds=[nk.USER]
-    ),
+    edges=[
+        *edge_defs(
+            NodeKind.SERVICE_PROVIDER, native_kind=nk.IDP, account_kinds=[nk.USER]
+        ),
+        *edge_defs(NodeKind.ACCOUNT_RESOLUTION_RULE, native_kind=nk.IDP),
+    ],
 )
 class SamlServiceProvider(_InboundAsset):
     """The service provider that an inbound Okta IdP implements.
@@ -485,10 +494,7 @@ class SamlServiceProvider(_InboundAsset):
         yield from facts.account_edges(self._lookup)
 
 
-@app.asset(
-    node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE],
-    edges=edge_defs(NodeKind.ACCOUNT_RESOLUTION_RULE, native_kind=nk.IDP),
-)
+@app.asset(node=NODE_DEFS[NodeKind.ACCOUNT_RESOLUTION_RULE])
 class SamlAccountResolutionRule(_InboundAsset):
     """Row of the account resolution rule of an inbound IdP.
 
@@ -508,7 +514,11 @@ class SamlAccountResolutionRule(_InboundAsset):
         # A rule that the collector cannot name has no node. The provider row
         # names the omission.
         field = inbound_assertion_field(self.expression)
-        if field is None or self._lookup.provider_rows_disagree(self.idp_id):
+        if (
+            field is None
+            or len(self._lookup.saml_account_resolution_expressions(self.id)) != 1
+            or self._lookup.provider_rows_disagree(self.idp_id)
+        ):
             return None
         fact = provider_fact(
             self._lookup, self.idp_id, self.idp_name, assertion_field=field
@@ -537,12 +547,12 @@ class SamlAccountResolutionField(_InboundAsset):
     def as_node(self) -> SamlNode | None:
         # The field belongs to the rule that the provider proves.
         lookup = self._lookup
-        expression = lookup.saml_account_resolution_expression(
+        expressions = lookup.saml_account_resolution_expressions(
             saml_account_resolution_rule_id(self.idp_id)
         )
         if (
-            expression is None
-            or inbound_assertion_field(expression) is None
+            len(expressions) != 1
+            or inbound_assertion_field(expressions[0]) is None
             or lookup.provider_rows_disagree(self.idp_id)
         ):
             return None

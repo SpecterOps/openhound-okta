@@ -51,12 +51,16 @@ that see the same issuer or route therefore write the same shared node.
 When the collector cannot prove a fact, it leaves the fact out. The
 `SAML_ServiceProvider` node then lists a reason code in `omitted_facts`, and the
 log has one `saml fact problem` line with the identity provider ID. An account
-edge that rests on rows that disagree has `incomplete_reason`
-`conflicting_account_records` and no direct link. No such case stops the
+edge whose provider link rows disagree has `incomplete_reason`
+`conflicting_account_records` and no direct link. Login rows that disagree put
+that reason on the login value edge. The account edge then keeps the direct
+link that an agreeing provider link proves, and has the reason only when it has
+no match value. No such case stops the
 conversion. The reason codes that start with `okta_` are
 `okta_rule_omitted_unsupported_policy`, `okta_issuer_omitted_invalid_value`,
 `okta_route_omitted_invalid_endpoint`, `okta_route_omitted_missing_row`,
-`okta_rule_omitted_missing_row` and `okta_provider_evidence_repeated_rows`.
+`okta_rule_omitted_missing_row`, `okta_rule_omitted_conflicting_rows` and
+`okta_provider_evidence_repeated_rows`.
 The last code is for an identity provider that the collection saved twice with
 different values. The collector then writes the service provider node with its
 identity only and this code, and writes no edge for it. Identical repeated rows
