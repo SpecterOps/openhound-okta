@@ -32,14 +32,16 @@ from .resource import Resource
 from .resource_set import ResourceSet
 from .resource_set_role_assignment import ResourceSetRoleAssignment
 from .saml import (
-    SamlAccountResolutionField,
-    SamlAccountResolutionRule,
     SamlAssertionConsumerService,
     SamlClaimMapping,
     SamlFederationProvider,
     SamlIssuer,
-    SamlServiceProviderAssertionConsumerService,
+)
+from .saml_inbound import (
+    SamlAccountResolutionField,
+    SamlAccountResolutionRule,
     SamlServiceProvider,
+    SamlServiceProviderAssertionConsumerService,
     SamlTrustedIssuer,
 )
 from .user import User

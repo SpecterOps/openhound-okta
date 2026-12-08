@@ -13,7 +13,8 @@ dependencies = [
     "cryptography>=46.0.5",
     "defusedxml>=0.7.1",
     "joserfc>=1.6.3",
-    "openhound>=0.4.0",
+    "openhound>=0.5.1",
+    "openhound-saml-producer==0.5.0rc4",
 ]
 
 [build-system]
@@ -31,7 +32,7 @@ local_scheme = "no-local-version"
 
 [dependency-groups]
 container = [
-    "openhound>=0.4.0",
+    "openhound>=0.5.1",
 ]
 dev = [
     "pre-commit>=4.5.1",

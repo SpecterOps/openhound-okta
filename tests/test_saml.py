@@ -1,6 +1,5 @@
 from dataclasses import asdict, replace
 from functools import partial
-from itertools import islice
 import json
 from pathlib import Path
 from typing import Any
@@ -11,39 +10,33 @@ import pytest
 from openhound_okta.lookup import USER_SAML_CONTEXT_CACHE_MAXSIZE, OktaLookup
 from openhound_okta.kinds import edges as ek
 from openhound_okta.kinds import nodes as nk
-from openhound_okta.main import app as openhound_app
 from openhound_okta.models.application import Application
 from openhound_okta.models.application_users import ApplicationUser
 from openhound_okta.models.idp import IdentityProvider
 from openhound_okta.models.idp_user import IDPUser
 from openhound_okta.models.saml import (
-    ACCOUNT_RESOLUTION_PROFILE,
     EMAIL_NAME_ID_FORMAT,
     SAML_CONTRACT_VERSION,
-    SamlAccountResolutionField,
-    SamlAccountResolutionRule,
     SamlAssertionConsumerService,
     SamlClaimMapping,
     SamlFederationProvider,
     SamlIssuer,
-    SamlServiceProviderAssertionConsumerService,
-    SamlServiceProvider,
-    SamlTrustedIssuer,
-    SamlTrustedIssuerProperties,
-    normalize_okta_account_state,
     saml_account_resolution_field_row,
     saml_account_resolution_rule_row,
     saml_acs_rows,
     saml_application_match_values,
     saml_claim_mapping_rows,
     saml_federation_provider_row,
-    saml_idp_user_match_values,
     saml_issuer_row,
     saml_service_provider_row,
     saml_claim_projection,
     saml_sp_acs_rows,
     saml_trusted_issuer_id,
     saml_trusted_issuer_row,
+)
+from openhound_okta.models.saml_inbound import (
+    SamlServiceProviderAssertionConsumerService,
+    SamlTrustedIssuer,
 )
 from openhound_okta.saml_aws_account_federation import (
     AwsFederationSettings,
@@ -246,27 +239,16 @@ def _automatic_username_policy(template: str = "idpuser.email") -> dict:
 class _SamlLookup:
     def __init__(
         self,
-        accounts=(),
         status: str | None = None,
         source_profile: dict | None = None,
         claim_mappings: tuple[dict, ...] = (),
-        directly_linked_accounts: frozenset[str] = frozenset(),
     ):
-        self.accounts = accounts
         self.status = status
         self.source_profile = source_profile
         self.claim_mappings = claim_mappings
-        self.directly_linked_accounts = directly_linked_accounts
         self.user_saml_context_calls = 0
         self.user_status_calls = 0
         self.user_profile_calls = 0
-
-    def iter_user_saml_accounts(self):
-        yield from self.accounts
-
-    def directly_linked_saml_account_ids(self, idp_id: str) -> frozenset[str]:
-        assert idp_id == "0oa_idp"
-        return self.directly_linked_accounts
 
     def user_status(self, user_id: str) -> str | None:
         assert user_id in {"00u_okta_user", "00u_saml_user"}
@@ -316,22 +298,6 @@ def test_saml_lookup_reads_source_profile_and_ordered_claim_mappings() -> None:
     )
     connection.execute(
         """
-        CREATE TABLE okta.identity_provider_users (
-            id VARCHAR,
-            idp_id VARCHAR
-        )
-        """
-    )
-    connection.executemany(
-        "INSERT INTO okta.identity_provider_users VALUES (?, ?)",
-        [
-            ("00u_direct_b", "0oa_idp"),
-            ("00u_direct_a", "0oa_idp"),
-            ("00u_other_idp", "0oa_other"),
-        ],
-    )
-    connection.execute(
-        """
         CREATE TABLE okta.saml_claim_mappings (
             id VARCHAR,
             app_id VARCHAR,
@@ -366,9 +332,6 @@ def test_saml_lookup_reads_source_profile_and_ordered_claim_mappings() -> None:
     assert lookup.user_saml_context("00u_saml_user") == (
         "ACTIVE",
         {"login": "Alice.Login", "custom": "C-1"},
-    )
-    assert lookup.directly_linked_saml_account_ids("0oa_idp") == frozenset(
-        {"00u_direct_a", "00u_direct_b"}
     )
     assert [row["id"] for row in lookup.saml_claim_mappings("0oa_saml")] == [
         "okta:saml:claim-mapping:0oa_saml:2",
@@ -558,36 +521,6 @@ def test_application_user_supports_legacy_saml_context_lookup() -> None:
     assert lookup.user_profile_calls == 1
 
 
-def test_saml_account_iterators_keep_independent_results_across_fetch_batches() -> None:
-    connection = duckdb.connect(":memory:")
-    connection.execute("CREATE SCHEMA okta")
-    connection.execute(
-        "CREATE TABLE okta.users (id VARCHAR, status VARCHAR, profile JSON)"
-    )
-    connection.executemany(
-        "INSERT INTO okta.users VALUES (?, 'ACTIVE', ?)",
-        [
-            (
-                f"00u{index:04d}",
-                json.dumps({"login": f"user{index:04d}@example.test"}),
-            )
-            for index in range(1501)
-        ],
-    )
-    lookup = OktaLookup(connection)
-
-    first_accounts = lookup.iter_user_saml_accounts()
-    first_batch = list(islice(first_accounts, 1000))
-    second_accounts = list(lookup.iter_user_saml_accounts())
-    first_remainder = list(first_accounts)
-
-    assert len(first_batch) == 1000
-    assert len(first_remainder) == 501
-    assert len(second_accounts) == 1501
-    assert first_batch[0][0] == second_accounts[0][0] == "00u0000"
-    assert first_remainder[-1][0] == second_accounts[-1][0] == "00u1500"
-
-
 def test_saml_provider_is_emitted_when_route_metadata_is_partial():
     app = _application(settings={"app": {}, "signOn": {}})
 
@@ -769,26 +702,6 @@ def test_inbound_and_outbound_route_assets_have_distinct_conversion_names():
         SamlAssertionConsumerService.__name__
         != SamlServiceProviderAssertionConsumerService.__name__
     )
-
-
-def test_saml_trusted_issuer_registers_its_emitted_properties():
-    trusted_issuer_node = next(
-        node
-        for node in openhound_app.nodes
-        if node.kind == "SAML_Issuer"
-        and node.description == "Normalized SAML issuer trusted by an Okta inbound IdP"
-    )
-    trusted_issuer = SamlTrustedIssuer.model_validate(
-        {
-            "id": "okta:saml:trusted-issuer:example",
-            "entity_id": "https://idp.example.test/saml/issuer",
-        }
-    )
-    trusted_issuer._lookup = _ApplicationLookup()
-    trusted_issuer._extras = {"tenant": "example.okta.test"}
-
-    assert trusted_issuer_node.properties is SamlTrustedIssuerProperties
-    assert type(trusted_issuer.as_node.properties) is SamlTrustedIssuerProperties
 
 
 def test_saml_provider_emits_claim_mapping_explanation():
@@ -2077,86 +1990,6 @@ def test_saml_assertion_edges_respect_provider_and_principal_lifecycle() -> None
         ]
 
 
-def test_saml_service_provider_links_only_to_resolved_route_nodes():
-    idp = _identity_provider()
-
-    service_provider = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
-    issuer = saml_trusted_issuer_row(idp, TEST_TENANT_DOMAIN)
-    acs_rows = saml_sp_acs_rows(idp)
-
-    assert service_provider is not None
-    assert issuer is not None
-    assert service_provider["id"] == "okta:saml:service-provider:0oa_idp"
-    assert service_provider["issuer_id"] == issuer["id"]
-    assert service_provider["acs_ids"] == [acs_rows[0]["id"]]
-    assert issuer["entity_id"] == "https://idp.example.test/saml/issuer"
-    assert acs_rows == [
-        {
-            "id": "okta:saml:sp-acs:0oa_idp:0",
-            "app_id": "0oa_idp",
-            "app_name": "Example inbound SAML",
-            "app_label": "Example inbound SAML",
-            "source_object_kind": "Okta_IdentityProvider",
-            "acs_url": "https://example.okta.test/sso/saml2/0oa_idp",
-            "sp_entity_id": "http://www.okta.com/0oa_idp",
-            "index": 0,
-            "binding": "HTTP-POST",
-            "is_default": True,
-        }
-    ]
-
-    edge_kinds = [
-        edge.kind for edge in SamlServiceProvider.model_validate(service_provider).edges
-    ]
-    assert edge_kinds == [
-        ek.SAML_IMPLEMENTS,
-        ek.SAML_TRUSTS_ISSUER,
-        ek.SAML_HAS_ASSERTION_CONSUMER_SERVICE,
-    ]
-
-
-def test_saml_trusted_issuer_is_shared_by_entity_id_without_scalar_idp_owner():
-    first_idp = _identity_provider(id="0oa_first", name="First inbound SAML")
-    second_idp = _identity_provider(id="0oa_second", name="Second inbound SAML")
-
-    first_issuer = saml_trusted_issuer_row(first_idp, TEST_TENANT_DOMAIN)
-    second_issuer = saml_trusted_issuer_row(second_idp, TEST_TENANT_DOMAIN)
-    first_service_provider = saml_service_provider_row(first_idp, TEST_TENANT_DOMAIN)
-    second_service_provider = saml_service_provider_row(second_idp, TEST_TENANT_DOMAIN)
-
-    assert first_issuer is not None
-    assert second_issuer is not None
-    assert first_service_provider is not None
-    assert second_service_provider is not None
-
-    expected_issuer_id = (
-        "okta:saml:trusted-issuer:"
-        "4849dbd45967548db08ee7b0cdd4fb3e34447775746e4656cadaf598bd979e08"
-    )
-    assert first_issuer == {
-        "id": expected_issuer_id,
-        "entity_id": "https://idp.example.test/saml/issuer",
-    }
-    assert second_issuer == first_issuer
-    assert SamlTrustedIssuer.model_validate(first_issuer).model_dump() == first_issuer
-    assert first_service_provider["issuer_id"] == expected_issuer_id
-    assert second_service_provider["issuer_id"] == expected_issuer_id
-
-    first_edges = list(SamlServiceProvider.model_validate(first_service_provider).edges)
-    second_edges = list(
-        SamlServiceProvider.model_validate(second_service_provider).edges
-    )
-    first_trust = next(
-        edge for edge in first_edges if edge.kind == ek.SAML_TRUSTS_ISSUER
-    )
-    second_trust = next(
-        edge for edge in second_edges if edge.kind == ek.SAML_TRUSTS_ISSUER
-    )
-    assert first_trust.start.value == "OKTA:SAML:SERVICE-PROVIDER:0OA_FIRST"
-    assert second_trust.start.value == "OKTA:SAML:SERVICE-PROVIDER:0OA_SECOND"
-    assert first_trust.end.value == second_trust.end.value == expected_issuer_id.upper()
-
-
 def test_saml_trusted_issuer_id_isolated_between_tenants():
     first_idp = _identity_provider(id="0oa_preview1")
     second_idp = _identity_provider(id="0oa_preview2")
@@ -2498,219 +2331,6 @@ def test_org_shared_inbound_idp_alias_derivation_fails_closed():
         )
 
 
-def test_saml_service_provider_is_emitted_when_route_metadata_is_partial():
-    idp = _identity_provider(
-        protocol={
-            "type": "SAML2",
-            "endpoints": {
-                "sso": {
-                    "url": "https://idp.example.test/saml/sso",
-                    "binding": "HTTP-POST",
-                },
-                "acs": {"binding": "HTTP-POST", "type": "INSTANCE"},
-            },
-            "credentials": {"trust": {}},
-        },
-        _links={},
-    )
-
-    row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
-
-    assert row is not None
-    assert row["issuer_id"] is None
-    assert row["acs_ids"] == []
-
-    edge_kinds = [edge.kind for edge in SamlServiceProvider.model_validate(row).edges]
-    assert edge_kinds == [ek.SAML_IMPLEMENTS]
-
-
-def test_saml_has_account_uses_inbound_idp_subject_template():
-    idp_user = _idp_user(
-        idp_subject_user_name_template=(
-            "idpuser.subjectNameId + '@' + idpuser.subjectNameQualifier"
-        )
-    )
-
-    assert saml_idp_user_match_values(idp_user) == [
-        "alice@example.test",
-        "external-user-id",
-    ]
-
-    edges = list(idp_user.edges)
-    account_edges = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
-    assert len(account_edges) == 1
-    assert account_edges[0].start.value == "OKTA:SAML:SERVICE-PROVIDER:0OA_IDP"
-    assert account_edges[0].end.value == "00U_OKTA_USER"
-    assert account_edges[0].properties.match_values == [
-        "alice@example.test",
-        "external-user-id",
-    ]
-    assert account_edges[0].properties.scoped_exact_match_values == [
-        "alice@example.test",
-        "external-user-id",
-    ]
-    assert account_edges[0].properties.direct_binding is True
-    assert account_edges[0].properties.schema_contract_version == (
-        SAML_CONTRACT_VERSION
-    )
-    assert (
-        account_edges[0].properties.source_property
-        == "idpuser.subjectNameId + '@' + idpuser.subjectNameQualifier"
-    )
-
-
-@pytest.mark.parametrize(
-    "idp_url",
-    [
-        "https://login.microsoftonline.com/example/saml2",
-        "https://login.microsoftonline.us/31537af4-6d77-4bb9-a681-d2394888ea26/saml2",
-    ],
-)
-def test_saml_has_account_types_entra_object_id_from_resolved_link(
-    idp_url: str,
-) -> None:
-    object_id = "10ce139c-c176-470e-98b7-a2467ed97576"
-    idp_user = _idp_user(
-        externalId=None,
-        profile={
-            "email": "alice@example.test",
-            "firstName": "Alice",
-            "lastName": "Example",
-            "subjectNameId": "alice",
-            "subjectNameQualifier": "example.test",
-            "msObjectIdentifier": object_id.upper(),
-        },
-        idp_url=idp_url,
-        idp_subject_user_name_template="idpuser.email",
-    )
-
-    account = next(edge for edge in idp_user.edges if edge.kind == ek.SAML_HAS_ACCOUNT)
-
-    assert account.properties.email_match_values == ["alice@example.test"]
-    assert account.properties.entra_object_id_match_values == [object_id]
-    assert account.properties.scoped_exact_match_values == []
-
-    inbound_sso = next(edge for edge in idp_user.edges if edge.kind == ek.INBOUND_SSO)
-    assert inbound_sso.start.value == object_id.upper()
-
-
-def test_inbound_automatic_username_policy_emits_canonical_rule_and_accounts():
-    idp = _identity_provider(policy=_automatic_username_policy())
-
-    rule_row = saml_account_resolution_rule_row(idp)
-    field_row = saml_account_resolution_field_row(idp)
-    service_provider_row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
-
-    assert rule_row == {
-        "id": "okta:saml:account-resolution-rule:0oa_idp",
-        "idp_id": "0oa_idp",
-        "idp_name": "Example inbound SAML",
-        "field_id": "okta:saml:account-resolution-field:0oa_idp:login",
-        "expression_language": "cel",
-        "expression_profile": ACCOUNT_RESOLUTION_PROFILE,
-        "expression": (
-            'account.fields.exists(field, field.name == "login" && '
-            "assertion.email_match_values.exists(value, value in "
-            "field.match_values))"
-        ),
-        "summary": ('Any assertion email value exactly matches account field "login"'),
-    }
-    assert field_row == {
-        "id": "okta:saml:account-resolution-field:0oa_idp:login",
-        "idp_id": "0oa_idp",
-        "idp_name": "Example inbound SAML",
-        "account_field_name": "login",
-    }
-    assert service_provider_row is not None
-    assert service_provider_row["account_resolution_rule_id"] == rule_row["id"]
-    assert service_provider_row["account_resolution_field_id"] == field_row["id"]
-    assert service_provider_row["account_resolution_diagnostics"] == []
-
-    rule = SamlAccountResolutionRule.model_validate(rule_row)
-    field = SamlAccountResolutionField.model_validate(field_row)
-    assert [edge.kind for edge in rule.edges] == [ek.SAML_USES_ACCOUNT_RESOLUTION_FIELD]
-    assert list(field.edges) == []
-
-    service_provider = SamlServiceProvider.model_validate(service_provider_row)
-    service_provider._lookup = _SamlLookup(
-        accounts=(
-            ("00u_enabled", "ACTIVE", "alice@example.test"),
-            ("00u_blocked", "SUSPENDED", "blocked@example.test"),
-            ("00u_missing", None, None),
-        )
-    )
-    edges = list(service_provider.edges)
-    assert ek.SAML_HAS_ACCOUNT_RESOLUTION_RULE in {edge.kind for edge in edges}
-    account_edges = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
-    value_edges = [
-        edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
-    ]
-    assert [edge.end.value for edge in account_edges] == [
-        "00U_ENABLED",
-        "00U_BLOCKED",
-    ]
-    assert [edge.properties.account_state for edge in account_edges] == [
-        "enabled",
-        "suspended",
-    ]
-    assert all(edge.properties.direct_binding is False for edge in account_edges)
-    assert [edge.properties.canonical_match_values for edge in value_edges] == [
-        ["alice@example.test"],
-        ["blocked@example.test"],
-    ]
-
-
-def test_inbound_rule_candidates_do_not_overwrite_direct_account_binding():
-    idp = _identity_provider(policy=_automatic_username_policy())
-    service_provider_row = saml_service_provider_row(idp, TEST_TENANT_DOMAIN)
-    assert service_provider_row is not None
-
-    lookup = _SamlLookup(
-        accounts=(
-            ("00u_okta_user", "ACTIVE", "alice@example.test"),
-            ("00u_unlinked", "ACTIVE", "bob@example.test"),
-            ("00u_blocked", "SUSPENDED", "blocked@example.test"),
-        ),
-        status="ACTIVE",
-        directly_linked_accounts=frozenset({"00u_okta_user"}),
-    )
-    service_provider = SamlServiceProvider.model_validate(service_provider_row)
-    service_provider._lookup = lookup
-    direct_user = _idp_user(
-        profile={
-            "email": "alice@example.test",
-            "subjectNameId": "alice",
-            "subjectNameQualifier": "example.test",
-        }
-    )
-    direct_user._lookup = lookup
-
-    edges = [*service_provider.edges, *direct_user.edges]
-    account_edges = [edge for edge in edges if edge.kind == ek.SAML_HAS_ACCOUNT]
-    account_edge_keys = [
-        (edge.start.value, edge.end.value, edge.kind) for edge in account_edges
-    ]
-
-    assert len(account_edge_keys) == len(set(account_edge_keys))
-    assert {edge.end.value for edge in account_edges} == {
-        "00U_OKTA_USER",
-        "00U_UNLINKED",
-        "00U_BLOCKED",
-    }
-    direct_account = next(
-        edge for edge in account_edges if edge.end.value == "00U_OKTA_USER"
-    )
-    assert direct_account.properties.direct_binding is True
-    assert direct_account.properties.direct_binding_source == (
-        "GET /api/v1/idps/{idpId}/users"
-    )
-    assert {
-        edge.start.value
-        for edge in edges
-        if edge.kind == ek.SAML_HAS_ACCOUNT_RESOLUTION_VALUE
-    } == {"00U_OKTA_USER", "00U_UNLINKED", "00U_BLOCKED"}
-
-
 def test_inbound_subject_nameid_policy_uses_route_scoped_exact_values():
     row = saml_account_resolution_rule_row(
         _identity_provider(policy=_automatic_username_policy("saml.subjectNameId"))
@@ -2760,31 +2380,6 @@ def test_incomplete_or_conflicting_inbound_policy_fails_closed_with_diagnostic()
         assert service_provider is not None
         assert service_provider["account_resolution_rule_id"] is None
         assert service_provider["account_resolution_diagnostics"]
-
-
-def test_direct_idp_user_binding_uses_authoritative_okta_lifecycle_state():
-    expected = {
-        "ACTIVE": "enabled",
-        "SUSPENDED": "suspended",
-        "DEPROVISIONED": "deprovisioned",
-        "LOCKED_OUT": "login_blocked",
-        "PASSWORD_EXPIRED": "unknown",
-        None: "unknown",
-    }
-
-    for native_status, normalized_status in expected.items():
-        idp_user = _idp_user()
-        idp_user._lookup = _SamlLookup(status=native_status)
-        account = next(
-            edge for edge in idp_user.edges if edge.kind == ek.SAML_HAS_ACCOUNT
-        )
-
-        assert normalize_okta_account_state(native_status) == normalized_status
-        assert account.properties.account_state == normalized_status
-        assert account.properties.direct_binding is True
-        assert account.properties.direct_binding_source == (
-            "GET /api/v1/idps/{idpId}/users"
-        )
 
 
 URI_NAME_FORMAT = "urn:oasis:names:tc:SAML:2.0:attrname-format:uri"
