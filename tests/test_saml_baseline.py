@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openhound_saml_producer.testing.conformance import assert_conformant
 
 from openhound_okta.models import Application, IdentityProvider
 from openhound_okta.models import saml
+from openhound_okta.models.saml_common import PRODUCER
 
 
 BASELINE_DIR = Path(__file__).parent / "test_data" / "saml_baseline"
@@ -133,6 +135,9 @@ def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
         for kind in graph:
             graph[kind].extend(output[kind])
 
+    # The whole graph, so that the library also checks the reachability state of
+    # each user that is a member of a granted group.
+    assert assert_conformant({"graph": graph}, producer=PRODUCER) == []
     for node in graph["nodes"]:
         node["properties"].pop("last_seen", None)
     # IDs can be shared. Whole-record tie breaks also preserve repeated edges.
