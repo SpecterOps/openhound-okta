@@ -191,7 +191,7 @@ class OktaLookup(LookupManager):
     def iter_inbound_accounts(
         self, idp_id: str, *, with_rule: bool
     ) -> Iterator[InboundAccount]:
-        """Stream the accounts of one inbound identity provider, ordered by ID.
+        """Stream the accounts of one inbound identity provider, in no set order.
 
         A provider with an account resolution rule reads every user. One
         without a rule reads only the users that Okta linked to it.
@@ -210,7 +210,6 @@ class OktaLookup(LookupManager):
                 {join} (
                     SELECT * FROM {self.schema}.saml_inbound_links WHERE idp_id = ?
                 ) l ON u.id = l.id
-                ORDER BY 1
                 """,
                 [idp_id],
             )
