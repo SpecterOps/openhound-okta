@@ -39,9 +39,13 @@ SELECT idp_id, id, unnest(evidence), supports_direct, false AS evidence_conflict
 FROM rows ANTI JOIN repeated USING (idp_id, id)
 UNION ALL
 -- The columns are the fields of the smallest evidence. The evidence disagrees
--- when the smallest and the largest differ.
+-- when the smallest and the largest differ. Rows that disagree on whether the
+-- link supports direct evidence are a conflict too. The link then stays in
+-- use, so that the convert phase marks the conflict and does not drop the link
+-- as one that never supported direct evidence.
 SELECT idp_id, id, unnest(min(evidence)),
-       bool_and(supports_direct) AS supports_direct,
-       min(evidence) IS DISTINCT FROM max(evidence) AS evidence_conflict
+       bool_or(supports_direct) AS supports_direct,
+       min(evidence) IS DISTINCT FROM max(evidence)
+         OR bool_or(supports_direct) <> bool_and(supports_direct) AS evidence_conflict
 FROM rows SEMI JOIN repeated USING (idp_id, id)
 GROUP BY idp_id, id;
