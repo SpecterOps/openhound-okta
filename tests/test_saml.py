@@ -1764,7 +1764,7 @@ def test_saml_assignment_materializes_all_resolvable_claim_values() -> None:
         "email_match_values",
         "entra_object_id_match_values",
     ]
-    assert eligible.properties.okta_assignment_source == "group_assignment"
+    assert eligible.properties.assignment_source == "group_assignment"
     assert eligible.properties.okta_source_properties == [
         "source.login",
         "user.email",

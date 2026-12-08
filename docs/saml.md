@@ -99,7 +99,8 @@ collection. A saved collection of an earlier version keeps the 1.0 URI.
 The library IDs differ from the IDs of earlier collector versions. An upload
 does not remove the earlier nodes. They age out under the normal retention of
 the instance. Operators may purge the instance when a clean graph is needed.
-The `SAML_EligibleFor` edge has the extras `okta_assignment_source` and
+The `SAML_EligibleFor` edge has `assignment_source` (`direct_assignment` for a
+user assignment, `group_assignment` for a group assignment) and the extra
 `okta_source_properties`. The claim mapping node has `okta_expression` and
 `okta_mapping_origin`. The provider node has `okta_app_name` and
 `okta_app_status`.

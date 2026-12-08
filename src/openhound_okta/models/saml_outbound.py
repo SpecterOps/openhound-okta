@@ -504,12 +504,10 @@ def _eligibility_fact(
         incomplete_match_value_fields=evidence["incomplete_match_value_fields"],
         incomplete_reason=evidence["incomplete_reason"],
         source_field=source_field,
-        extras={
-            "okta_assignment_source": (
-                "direct_assignment" if scope == "USER" else "group_assignment"
-            ),
-            "okta_source_properties": evidence["source_properties"] or None,
-        },
+        assignment_source=(
+            "direct_assignment" if scope == "USER" else "group_assignment"
+        ),
+        extras={"okta_source_properties": evidence["source_properties"] or None},
     )
 
 
