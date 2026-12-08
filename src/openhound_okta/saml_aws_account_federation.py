@@ -6,8 +6,8 @@ and "Join all roles" over both. The source for each rule is the contract guide,
 section 11, "Okta: the settings of the AWS Account Federation application"
 (`docs/openhound-saml-contract-guide.md` in saml-og-research). That record lists
 seven items that Okta does not document. A value that depends on one of them is
-written with `incomplete=true` and an `IncompleteReason`, never as a guess. The
-README section "SAML Role values of the AWS Account Federation application"
+written with `incomplete=true` and an `IncompleteReason`, never as a guess. In
+`docs/saml.md`, the section "SAML Role values of the AWS Account Federation application"
 documents each reason.
 
 Issue: SpecterOps/saml-og-research#88, part A.
