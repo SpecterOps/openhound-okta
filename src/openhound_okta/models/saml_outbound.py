@@ -8,7 +8,7 @@ A bad row of one object never stops the conversion.
 """
 
 import logging
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator
 from functools import cached_property
 from typing import Any
 
@@ -100,6 +100,8 @@ _ELIGIBILITY_FAMILIES = (
     "entra_object_id_match_values",
     "scoped_exact_match_values",
 )
+_ELIGIBILITY_LISTS = ("match_values", "unsafe_match_values", *_ELIGIBILITY_FAMILIES)
+_CLAIM_VALUE_LISTS = ("match_values", "canonical_match_values", "unsafe_match_values")
 
 
 def log_warning(warning: BuildWarning) -> None:
@@ -470,8 +472,9 @@ def _log_over_limit(principal: OktaOwnedEdgePath) -> None:
     )
 
 
-def _bounded(values: Sequence[str]) -> bool:
-    return len(values) <= MAX_VALUES_PER_MATCH_PROPERTY
+def _over_limit(item: dict[str, Any], names: tuple[str, ...]) -> bool:
+    """Tell whether a list of the item has more values than the contract allows."""
+    return max(map(len, map(item.__getitem__, names))) > MAX_VALUES_PER_MATCH_PROPERTY
 
 
 def _eligibility_fact(
@@ -481,37 +484,31 @@ def _eligibility_fact(
     scope: str,
 ) -> EligibilityFact:
     """Return the eligibility fact of one assignment from its evidence."""
-    lists = {
-        name: evidence[name]
-        for name in ("match_values", "unsafe_match_values", *_ELIGIBILITY_FAMILIES)
-    }
-    incomplete_fields = evidence["incomplete_match_value_fields"]
-    reason = evidence["incomplete_reason"]
-    if not all(_bounded(values) for values in lists.values()):
-        # The contract allows 256 values in a list. A guess is not evidence.
+    if _over_limit(evidence, _ELIGIBILITY_LISTS):
+        # A guess is not evidence. The families are incomplete.
         _log_over_limit(principal)
-        lists = {name: [] for name in lists}
-        incomplete_fields, reason = (
-            list(_ELIGIBILITY_FAMILIES),
-            ASSERTION_VALUE_UNRESOLVED,
-        )
-    sources = evidence["source_properties"]
+        evidence = {
+            **evidence,
+            **{name: [] for name in _ELIGIBILITY_LISTS},
+            "incomplete_match_value_fields": list(_ELIGIBILITY_FAMILIES),
+            "incomplete_reason": ASSERTION_VALUE_UNRESOLVED,
+        }
     return EligibilityFact(
         principal=principal,
-        match_values=lists["match_values"],
-        unsafe_match_values=lists["unsafe_match_values"],
-        email_match_values=lists["email_match_values"],
-        upn_match_values=lists["upn_match_values"],
-        entra_object_id_match_values=lists["entra_object_id_match_values"],
-        scoped_exact_match_values=lists["scoped_exact_match_values"],
-        incomplete_match_value_fields=incomplete_fields,
-        incomplete_reason=reason,
+        match_values=evidence["match_values"],
+        unsafe_match_values=evidence["unsafe_match_values"],
+        email_match_values=evidence["email_match_values"],
+        upn_match_values=evidence["upn_match_values"],
+        entra_object_id_match_values=evidence["entra_object_id_match_values"],
+        scoped_exact_match_values=evidence["scoped_exact_match_values"],
+        incomplete_match_value_fields=evidence["incomplete_match_value_fields"],
+        incomplete_reason=evidence["incomplete_reason"],
         source_field=source_field,
         extras={
             "okta_assignment_source": (
                 "direct_assignment" if scope == "USER" else "group_assignment"
             ),
-            "okta_source_properties": sources or None,
+            "okta_source_properties": evidence["source_properties"] or None,
         },
     )
 
@@ -520,24 +517,22 @@ def _claim_value_fact(
     principal: OktaOwnedEdgePath, claim_value: dict[str, Any]
 ) -> ClaimValueFact:
     """Return the fact of one claim value from its evidence."""
-    lists = {
-        name: claim_value[name]
-        for name in ("match_values", "canonical_match_values", "unsafe_match_values")
-    }
-    incomplete = claim_value["incomplete"]
-    reason = claim_value.get("incomplete_reason")
-    if not all(_bounded(values) for values in lists.values()):
+    if _over_limit(claim_value, _CLAIM_VALUE_LISTS):
         _log_over_limit(principal)
-        lists = {name: [] for name in lists}
-        incomplete, reason = True, VALUE_LIST_OVER_LIMIT
+        claim_value = {
+            **claim_value,
+            **{name: [] for name in _CLAIM_VALUE_LISTS},
+            "incomplete": True,
+            "incomplete_reason": VALUE_LIST_OVER_LIMIT,
+        }
     return ClaimValueFact(
         principal=principal,
         mapping_native_key=claim_value["mapping_id"],
-        match_values=lists["match_values"],
-        canonical_match_values=lists["canonical_match_values"],
-        unsafe_match_values=lists["unsafe_match_values"],
-        incomplete=incomplete,
-        incomplete_reason=reason,
+        match_values=claim_value["match_values"],
+        canonical_match_values=claim_value["canonical_match_values"],
+        unsafe_match_values=claim_value["unsafe_match_values"],
+        incomplete=claim_value["incomplete"],
+        incomplete_reason=claim_value.get("incomplete_reason"),
         source_field=claim_value["source_property"],
     )
 
