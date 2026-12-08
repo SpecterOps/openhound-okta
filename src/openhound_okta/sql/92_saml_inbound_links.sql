@@ -29,7 +29,10 @@ SELECT idp_id, id,
        min(ms_object_identifier) AS ms_object_identifier,
        min(idp_url) AS idp_url, min(idp_subject_user_name_template) AS idp_subject_user_name_template,
        bool_and(supports_direct) AS supports_direct,
-       count(DISTINCT (external_id, email, subject_name_id,
-                       subject_name_qualifier, ms_object_identifier)) > 1 AS evidence_conflict
+       -- The evidence disagrees when the smallest and the largest tuple differ.
+       min((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier))
+         IS DISTINCT FROM
+       max((external_id, email, subject_name_id, subject_name_qualifier, ms_object_identifier))
+         AS evidence_conflict
 FROM rows
 GROUP BY idp_id, id;
