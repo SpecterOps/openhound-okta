@@ -971,6 +971,7 @@
       },
       "kind": "SAML_EligibleFor",
       "properties": {
+        "assignment_source": "direct_assignment",
         "composed": false,
         "email_match_values": [],
         "entra_object_id_match_values": [],
@@ -978,7 +979,6 @@
         "match_values": [
           "all@preview1.baseline.example.test"
         ],
-        "okta_assignment_source": "direct_assignment",
         "okta_source_properties": [
           "user.login"
         ],
@@ -1271,6 +1271,7 @@
       },
       "kind": "SAML_EligibleFor",
       "properties": {
+        "assignment_source": "direct_assignment",
         "composed": false,
         "email_match_values": [
           "partial@preview1.baseline.example.test"
@@ -1280,7 +1281,6 @@
         "match_values": [
           "partial@preview1.baseline.example.test"
         ],
-        "okta_assignment_source": "direct_assignment",
         "okta_source_properties": [
           "user.email"
         ],
@@ -1668,6 +1668,34 @@
       },
       "kind": "SAML_EligibleFor",
       "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [],
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [],
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "820f354e-f9a7-56ee-942c-30e8619b9d83"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
         "branch_positive_operand_count": 1,
         "canonical_branch_identity": "single:positive_set:00G-AWS",
         "canonical_policy_identity": "single:positive_set:00G-AWS",
@@ -1716,34 +1744,6 @@
       "start": {
         "match_by": "id",
         "value": "00G-AWS"
-      }
-    },
-    {
-      "end": {
-        "match_by": "id",
-        "value": "820f354e-f9a7-56ee-942c-30e8619b9d83"
-      },
-      "kind": "SAML_EligibleFor",
-      "properties": {
-        "composed": false,
-        "email_match_values": [],
-        "entra_object_id_match_values": [],
-        "incomplete_match_value_fields": [],
-        "match_values": [],
-        "okta_assignment_source": "group_assignment",
-        "producer_environmentid": "00O-PREVIEW1",
-        "producer_extension": "openhound-okta",
-        "relationship_context_version": "saml-relationship-context-v0.5.0",
-        "schema_contract_version": "opengraph-saml-v0.3.0",
-        "scoped_exact_match_values": [],
-        "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false,
-        "upn_match_values": []
-      },
-      "start": {
-        "match_by": "id",
-        "value": "00U-ALL"
       }
     },
     {
@@ -2428,6 +2428,40 @@
       },
       "kind": "SAML_EligibleFor",
       "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [],
+        "source_field": "user.login",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false,
+        "unsafe_match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "e8f6a12c-7296-5d9d-8fe2-5816f20696eb"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
         "branch_positive_operand_count": 1,
         "canonical_branch_identity": "single:positive_set:00G-ADMINS",
         "canonical_policy_identity": "single:positive_set:00G-ADMINS",
@@ -2476,40 +2510,6 @@
       "start": {
         "match_by": "id",
         "value": "00G-ADMINS"
-      }
-    },
-    {
-      "end": {
-        "match_by": "id",
-        "value": "e8f6a12c-7296-5d9d-8fe2-5816f20696eb"
-      },
-      "kind": "SAML_EligibleFor",
-      "properties": {
-        "composed": false,
-        "email_match_values": [],
-        "entra_object_id_match_values": [],
-        "incomplete_match_value_fields": [],
-        "match_values": [
-          "partial@preview1.baseline.example.test"
-        ],
-        "okta_assignment_source": "group_assignment",
-        "producer_environmentid": "00O-PREVIEW1",
-        "producer_extension": "openhound-okta",
-        "relationship_context_version": "saml-relationship-context-v0.5.0",
-        "schema_contract_version": "opengraph-saml-v0.3.0",
-        "scoped_exact_match_values": [],
-        "source_field": "user.login",
-        "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false,
-        "unsafe_match_values": [
-          "partial@preview1.baseline.example.test"
-        ],
-        "upn_match_values": []
-      },
-      "start": {
-        "match_by": "id",
-        "value": "00U-PARTIAL"
       }
     },
     {
@@ -2596,6 +2596,78 @@
       "start": {
         "match_by": "id",
         "value": "42981326-64a2-5e0c-9258-631e3441c453"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "ef89baa3-9b3c-5f36-938f-b60333a598bb"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "okta_source_properties": [
+          "user.login"
+        ],
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [
+          "all@preview1.baseline.example.test"
+        ],
+        "source_field": "user.login",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-ALL"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "ef89baa3-9b3c-5f36-938f-b60333a598bb"
+      },
+      "kind": "SAML_EligibleFor",
+      "properties": {
+        "assignment_source": "group_assignment",
+        "composed": false,
+        "email_match_values": [],
+        "entra_object_id_match_values": [],
+        "incomplete_match_value_fields": [],
+        "match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "okta_source_properties": [
+          "user.login"
+        ],
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "scoped_exact_match_values": [
+          "partial@preview1.baseline.example.test"
+        ],
+        "source_field": "user.login",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false,
+        "upn_match_values": []
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00U-PARTIAL"
       }
     },
     {
@@ -2710,78 +2782,6 @@
       "start": {
         "match_by": "id",
         "value": "00G-OPS"
-      }
-    },
-    {
-      "end": {
-        "match_by": "id",
-        "value": "ef89baa3-9b3c-5f36-938f-b60333a598bb"
-      },
-      "kind": "SAML_EligibleFor",
-      "properties": {
-        "composed": false,
-        "email_match_values": [],
-        "entra_object_id_match_values": [],
-        "incomplete_match_value_fields": [],
-        "match_values": [
-          "all@preview1.baseline.example.test"
-        ],
-        "okta_assignment_source": "group_assignment",
-        "okta_source_properties": [
-          "user.login"
-        ],
-        "producer_environmentid": "00O-PREVIEW1",
-        "producer_extension": "openhound-okta",
-        "relationship_context_version": "saml-relationship-context-v0.5.0",
-        "schema_contract_version": "opengraph-saml-v0.3.0",
-        "scoped_exact_match_values": [
-          "all@preview1.baseline.example.test"
-        ],
-        "source_field": "user.login",
-        "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false,
-        "upn_match_values": []
-      },
-      "start": {
-        "match_by": "id",
-        "value": "00U-ALL"
-      }
-    },
-    {
-      "end": {
-        "match_by": "id",
-        "value": "ef89baa3-9b3c-5f36-938f-b60333a598bb"
-      },
-      "kind": "SAML_EligibleFor",
-      "properties": {
-        "composed": false,
-        "email_match_values": [],
-        "entra_object_id_match_values": [],
-        "incomplete_match_value_fields": [],
-        "match_values": [
-          "partial@preview1.baseline.example.test"
-        ],
-        "okta_assignment_source": "group_assignment",
-        "okta_source_properties": [
-          "user.login"
-        ],
-        "producer_environmentid": "00O-PREVIEW1",
-        "producer_extension": "openhound-okta",
-        "relationship_context_version": "saml-relationship-context-v0.5.0",
-        "schema_contract_version": "opengraph-saml-v0.3.0",
-        "scoped_exact_match_values": [
-          "partial@preview1.baseline.example.test"
-        ],
-        "source_field": "user.login",
-        "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false,
-        "upn_match_values": []
-      },
-      "start": {
-        "match_by": "id",
-        "value": "00U-PARTIAL"
       }
     },
     {
