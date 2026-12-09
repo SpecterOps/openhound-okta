@@ -107,6 +107,8 @@ def _convert(
     con.execute(
         "CREATE TABLE IF NOT EXISTS okta.users (id VARCHAR, status VARCHAR, profile JSON)"
     )
+    con.execute("CREATE TABLE okta.groups (id VARCHAR)")
+    con.execute("CREATE TABLE okta.group_assigned_apps (id VARCHAR, group_id VARCHAR)")
     for filename in SAML_FILES:
         con.execute(read_sql(filename, "okta"))
     lookup = OktaLookup(con)
