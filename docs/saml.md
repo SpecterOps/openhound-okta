@@ -136,6 +136,12 @@ stay.
 | --- | --- |
 | `okta_set_grants_omitted_missing_row` | An assigned group has no collected group row. |
 | `okta_set_grants_omitted_over_limit` | More than 4,096 groups are assigned. The contract does not allow more. |
+| `okta_set_grants_omitted_lookup_outdated` | The lookup file has no `saml_group_assignment_sets` table, because an older version wrote it. Run the preproc phase again. |
+
+The first code has a limit. The native `Okta_AppAssignment` conversion of the
+same assignment raises an error when the group has no collected row, and the
+convert phase stops, so the graph is not complete. The other two cases do not
+stop the convert phase.
 
 ## SAML attribute values from group expressions
 

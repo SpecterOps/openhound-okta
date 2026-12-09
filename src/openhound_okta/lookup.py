@@ -135,6 +135,14 @@ class OktaLookup(LookupManager):
         )
         return res is not None
 
+    def has_saml_group_assignment_sets(self) -> bool:
+        """Return False for a lookup file that an older preproc phase wrote.
+
+        A query on the absent table gives no rows, which reads as "no group is
+        assigned". The caller must tell the two cases apart.
+        """
+        return self._table_exists("saml_group_assignment_sets")
+
     def saml_group_assignment_set(self, app_id: str) -> tuple[list[str], int] | None:
         """Return the assigned groups of one application and how many have no group row.
 
