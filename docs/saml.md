@@ -82,8 +82,11 @@ Use one of these two ways:
   upload a collection of the new collector version for each of these
   organizations. Make sure that each collection completed and that its log
   shows no SAML warning that you did not expect. A node that the new
-  collection did not write has no replacement after the delete. Follow these
-  steps:
+  collection did not write has no replacement after the delete. The count of
+  earlier nodes does not show this. To check an application, open its
+  `Okta_Application` node. Make sure that its `SAML_Implements` edge goes to a
+  provider node with a UUID, and that this provider node has a `SAML_IssuesAs`
+  edge. Follow these steps:
 
   1. Set `enable_cypher_mutations` to `true` in the BloodHound configuration
      (environment variable `bhe_enable_cypher_mutations`). Restart BloodHound.
