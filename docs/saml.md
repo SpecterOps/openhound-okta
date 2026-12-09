@@ -4,6 +4,120 @@ This page describes the `SAML_*` nodes and edges that `openhound-okta` writes.
 For the SAML routes of catalog integrations, see the [OIN route evidence and
 resolver contract](saml-oin-route-evidence.md).
 
+## Upgrade from an earlier collector version
+
+The collector now writes the `SAML_*` nodes with `openhound-saml-producer`. The
+library gives each of these nodes a new ID. An earlier collector version wrote
+the same nodes with other IDs. BloodHound adds the data of an upload to the
+graph. It does not remove nodes that the new upload no longer contains.
+
+### Node IDs that change
+
+All seven `SAML_*` node kinds that the collector writes get a new ID.
+
+| Node kind | Earlier ID | New ID |
+| --- | --- | --- |
+| `SAML_FederationProvider` | `OKTA:SAML:PROVIDER:<application ID>` | UUID |
+| `SAML_ServiceProvider` | `OKTA:SAML:SERVICE-PROVIDER:<identity provider ID>` | UUID |
+| `SAML_ClaimMapping` | `OKTA:SAML:CLAIM-MAPPING:<application ID>:<number>` | UUID |
+| `SAML_Issuer` | `OKTA:SAML:ISSUER:<application ID>` or `OKTA:SAML:TRUSTED-ISSUER:<hash>` | UUID |
+| `SAML_AssertionConsumerService` | `OKTA:SAML:ACS:<application ID>:<number>` or `OKTA:SAML:SP-ACS:<identity provider ID>:<number>` | UUID |
+| `SAML_AccountResolutionRule` | `OKTA:SAML:ACCOUNT-RESOLUTION-RULE:<identity provider ID>` | UUID |
+| `SAML_AccountResolutionField` | `OKTA:SAML:ACCOUNT-RESOLUTION-FIELD:<identity provider ID>:LOGIN` | UUID |
+
+Every earlier ID starts with `OKTA:SAML:`. Every new ID is a UUID. A UUID has no
+colon, so the two forms never match.
+
+These parts keep their ID:
+
+- All `Okta_*` nodes, including `Okta_Application`, `Okta_IdentityProvider`, and
+  `Okta_User`.
+- All `Okta_*` edges.
+- The names of all node kinds and edge kinds. No kind is renamed or removed.
+
+Every `SAML_*` edge has a `SAML_*` node at one end or at both ends. All `SAML_*`
+edges therefore point to the new nodes after an upgrade.
+
+### What you see after the first upload
+
+BloodHound keeps the earlier nodes and their edges, and adds the new nodes and
+their edges. Each native Okta object then has two SAML nodes: one with the
+earlier ID and one with the new ID. An Okta node, such as `Okta_Application` or
+`Okta_User`, has `SAML_*` edges to the earlier node and to the new node. Each
+set of nodes has its own route edges (`SAML_IssuesAssertionsTo` and
+`SAML_HasAssertionConsumerService`). The counts of `SAML_*` nodes and edges stay
+higher until you remove the earlier nodes.
+
+### Find the earlier nodes
+
+This query selects only the earlier nodes:
+
+```cypher
+MATCH (n:SAML)
+WHERE n.objectid STARTS WITH 'OKTA:SAML:'
+RETURN n
+```
+
+Only the earlier collector versions write an ID that starts with `OKTA:SAML:`.
+The new IDs are UUIDs, so the query cannot select a new node. To count the
+earlier nodes, replace `RETURN n` with `RETURN count(n)`.
+
+### Remove the earlier nodes
+
+BloodHound Enterprise removes the earlier nodes without an action from you.
+Reconciliation deletes each node that no upload refreshed within the retention
+period. The default period is 7 days. The new uploads do not contain the
+earlier nodes, so Enterprise deletes them after that period. An edge cannot
+stay without its two nodes, so the earlier edges go with the nodes.
+Reconciliation must be on, which is the default. Cypher delete queries are not
+available on BloodHound Enterprise tenants.
+
+BloodHound Community Edition does not delete nodes after a retention period.
+Use one of these two ways:
+
+- Start with a new, empty instance and upload the data of the new collector
+  version only.
+- Remove the earlier nodes with a Cypher delete query. The query removes the
+  earlier nodes of all Okta organizations in the graph. Before you delete,
+  upload a collection of the new collector version for each of these
+  organizations. Make sure that each collection completed and that its log
+  shows no SAML warning that you did not expect. A node that the new
+  collection did not write has no replacement after the delete. The count of
+  earlier nodes does not show this. To check an application, open its
+  `Okta_Application` node. Make sure that its `SAML_Implements` edge goes to a
+  provider node with a UUID, and that this provider node has a `SAML_IssuesAs`
+  edge. Follow these steps:
+
+  1. Set `enable_cypher_mutations` to `true` in the BloodHound configuration
+     (environment variable `bhe_enable_cypher_mutations`). Restart BloodHound.
+  2. Sign in as a Power User or an Administrator.
+  3. Run the count query from the section above. Record the count.
+  4. Run this query in Cypher search on the Explore page:
+
+     ```cypher
+     MATCH (n:SAML)
+     WHERE n.objectid STARTS WITH 'OKTA:SAML:'
+     DETACH DELETE n
+     ```
+
+  5. Run the count query again. The count must be 0.
+
+  The query removes the earlier nodes and all edges that touch them. It does
+  not select a node with a new ID, an `Okta_*` node, or a node of a different
+  collector.
+
+Do not use the Database Management page to remove these nodes. Each of its
+options removes more than the earlier nodes:
+
+- **Sourceless data** removes every node that has no registered source kind. The
+  collector files do not name a source kind. If nothing else registered the
+  `Okta` and `SAML` kinds, this option removes all `Okta_*` and `SAML_*` nodes,
+  new and earlier.
+- Deleting a source kind removes every node of that kind. The new `SAML_*` nodes and the
+  `SAML_*` nodes of other collectors have the same `SAML` kind as the earlier
+  nodes.
+- **All data** removes the whole graph.
+
 ## Inbound SAML nodes and edges
 
 The `SAML_*` nodes and edges of an inbound identity provider (Okta as the
@@ -45,9 +159,8 @@ identity only and this code, and writes no edge for it. Identical repeated rows
 write the same node and edges more than once. The collector does not handle
 this case, and a real collection does not give it.
 
-The library IDs differ from the IDs of earlier collector versions. An upload
-does not remove the earlier nodes. They age out under the normal retention of
-the instance. Operators may purge the instance when a clean graph is needed.
+The library IDs differ from the IDs of earlier collector versions. See
+[Upgrade from an earlier collector version](#upgrade-from-an-earlier-collector-version).
 
 ## Outbound SAML nodes and edges
 
@@ -108,9 +221,6 @@ A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
 Format is `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` in a new
 collection. A saved collection of an earlier version keeps the 1.0 URI.
 
-The library IDs differ from the IDs of earlier collector versions. An upload
-does not remove the earlier nodes. They age out under the normal retention of
-the instance. Operators may purge the instance when a clean graph is needed.
 The `SAML_EligibleFor` edge has `assignment_source` (`direct_assignment` for a
 user assignment, `group_assignment` for a group assignment) and the extra
 `okta_source_properties`. The claim mapping node has `okta_expression` and
