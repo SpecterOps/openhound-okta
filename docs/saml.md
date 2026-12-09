@@ -14,6 +14,18 @@ comes from the ACS URL and the service provider entity ID. Surrounding
 white space is not part of an issuer or route string. Different Okta tenants
 that see the same issuer or route therefore write the same shared node.
 
+The route edge `SAML_HasAssertionConsumerService` carries `binding`, `index`,
+`is_default`, and `route_source`. One endpoint (ACS URL and SP entity ID) gives
+one route edge. The SP metadata of Okta can list one URL in more than one entry.
+SAML Metadata 2.0, section 2.2.3, says that the index permits "the indexing of
+otherwise identical endpoints". The collector saves each entry, and the
+conversion merges the entries of an endpoint. A property that one entry states
+is kept. When entries state different values, the edge leaves the property out,
+and the log has one `saml fact problem` line with the reason
+`route_properties_differ`. The collector does not select a value. The binding,
+the index, and the default flag say how a request selects the endpoint (SAML
+Metadata 2.0, sections 2.2.2 and 2.4.4; SAML Core 2.0, section 3.4.1).
+
 When the collector cannot prove a fact, it leaves the fact out. The
 `SAML_ServiceProvider` node then lists a reason code in `omitted_facts`, and the
 log has one `saml fact problem` line with the identity provider ID. An account
