@@ -88,6 +88,7 @@ ROUTE_OVERRIDES_EVIDENCE = "route_overrides_conflicting_evidence"
 # one policy, so the collector writes all of them or none.
 SET_GRANTS_OMITTED_MISSING_ROW = "okta_set_grants_omitted_missing_row"
 SET_GRANTS_OMITTED_OVER_LIMIT = "okta_set_grants_omitted_over_limit"
+SET_GRANTS_OMITTED_LOOKUP_OUTDATED = "okta_set_grants_omitted_lookup_outdated"
 
 # Diagnostics of the provider row (`saml_federation_provider_row`) by their effect.
 _ISSUER_UNRESOLVED = frozenset(
@@ -247,6 +248,12 @@ class ProviderFacts:
         policy with a group that has no group row, or with more groups than the
         contract allows, gives no grants at all.
         """
+        if not lookup.has_saml_group_assignment_sets():
+            self._omit(
+                SET_GRANTS_OMITTED_LOOKUP_OUTDATED,
+                "the lookup has no saml_group_assignment_sets table; run preproc again",
+            )
+            return ()
         assigned = lookup.saml_group_assignment_set(self.app_id)
         if assigned is None:
             return ()

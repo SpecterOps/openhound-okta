@@ -227,6 +227,19 @@ def test_shadow_provider_writes_one_grant_for_each_assigned_group(
     assert _grants(expanded) == []
 
 
+def test_a_lookup_without_the_assignment_sets_marks_the_provider(
+    tmp_path: Path,
+) -> None:
+    provider = _provider(_application(), tmp_path, assigned=("00g-a",))
+    provider._lookup.client.execute("DROP TABLE okta.saml_group_assignment_sets")
+    provider._extras = {"tenant": "T", "saml_group_eligibility_mode": "shadow"}
+
+    assert provider.as_node.properties.omitted_facts == [
+        "okta_set_grants_omitted_lookup_outdated"
+    ]
+    assert ek.SAML_ELIGIBLE_FOR not in [edge.kind for edge in provider.edges]
+
+
 @pytest.mark.parametrize(
     ("code", "groups"),
     [
