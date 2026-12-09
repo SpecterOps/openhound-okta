@@ -77,7 +77,13 @@ Use one of these two ways:
 
 - Start with a new, empty instance and upload the data of the new collector
   version only.
-- Remove the earlier nodes with a Cypher delete query. Follow these steps:
+- Remove the earlier nodes with a Cypher delete query. The query removes the
+  earlier nodes of all Okta organizations in the graph. Before you delete,
+  upload a collection of the new collector version for each of these
+  organizations. Make sure that each collection completed and that its log
+  shows no SAML warning that you did not expect. A node that the new
+  collection did not write has no replacement after the delete. Follow these
+  steps:
 
   1. Set `enable_cypher_mutations` to `true` in the BloodHound configuration
      (environment variable `bhe_enable_cypher_mutations`). Restart BloodHound.
