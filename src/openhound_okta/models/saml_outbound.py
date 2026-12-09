@@ -47,7 +47,6 @@ from openhound_saml_producer.idp import (
     federation_provider_principal_edges,
     set_grant_edges,
 )
-from openhound_saml_producer.identity import shared_acs_id
 from openhound_saml_producer.shared import acs_node, issuer_node
 from pydantic import ConfigDict, Field, model_validator
 
@@ -70,6 +69,7 @@ from openhound_okta.models.saml_common import (
     ROUTE_OMITTED_MISSING_ROW,
     SamlAsset,
     environment_id,
+    merge_routes,
     usable,
 )
 from openhound_okta.saml_eligibility import SAML_GROUP_ELIGIBILITY_MODE_SHADOW
@@ -81,8 +81,7 @@ ISSUER_OMITTED_NO_CONCRETE_VALUE = "okta_issuer_omitted_no_concrete_value"
 ROUTE_OMITTED_MISSING_EVIDENCE = "okta_route_omitted_missing_evidence"
 # The reason of a claim value that has more values than the contract allows.
 VALUE_LIST_OVER_LIMIT = "value_list_over_limit"
-# Log reasons that are not marks. The route is written without the property.
-ROUTE_PROPERTIES_DIFFER = "route_properties_differ"
+# A log reason that is not a mark. The route is written.
 ROUTE_OVERRIDES_EVIDENCE = "route_overrides_conflicting_evidence"
 # Codes of the v0.4 shadow group grants. The grants of an application come from
 # one policy, so the collector writes all of them or none.
@@ -205,41 +204,14 @@ class ProviderFacts:
         rows = lookup.saml_app_routes(row.app_id)
         for route_id in sorted(set(row.acs_ids) - {route[0] for route in rows}):
             self._omit(ROUTE_OMITTED_MISSING_ROW, f"route {route_id}")
-        endpoints: dict[str, list[tuple[Any, ...]]] = {}
-        for route in rows:
-            route_id, acs_url, sp_entity_id = route[:3]
-            if usable(acs_url) and usable(sp_entity_id):
-                endpoints.setdefault(shared_acs_id(acs_url, sp_entity_id), []).append(
-                    route
-                )
-            else:
-                self._omit(ROUTE_OMITTED_INVALID_ENDPOINT, f"route {route_id}")
-        return [self._route(routes) for routes in endpoints.values()]
-
-    def _route(self, rows: list[tuple[Any, ...]]) -> RouteFact:
-        """Merge the rows of one endpoint into one route.
-
-        A property that only some rows state is kept. A property that rows state
-        with different values is left out and logged. No route is omitted for it.
-        """
-        values: dict[str, Any] = {}
-        differing = []
-        for position, name in enumerate(
-            ("binding", "index", "is_default", "route_source"), start=3
-        ):
-            stated = {row[position] for row in rows if row[position] is not None}
-            values[name] = next(iter(stated)) if len(stated) == 1 else None
-            if len(stated) > 1:
-                differing.append(name)
-        if differing:
-            log_omitted_fact(
-                logger,
-                reason=ROUTE_PROPERTIES_DIFFER,
-                object_kind=nk.APPLICATION,
-                object_id=self.app_id,
-                detail=f"route {rows[0][0]} leaves out {', '.join(differing)}",
-            )
-        return RouteFact(acs_url=rows[0][1], sp_entity_id=rows[0][2], **values)
+        return merge_routes(
+            rows,
+            object_kind=nk.APPLICATION,
+            object_id=self.app_id,
+            on_invalid=lambda route_id: self._omit(
+                ROUTE_OMITTED_INVALID_ENDPOINT, f"route {route_id}"
+            ),
+        )
 
     def _group_ids(self, lookup: OktaLookup) -> tuple[str, ...]:
         """Return the upper-case IDs of the groups assigned to the application.

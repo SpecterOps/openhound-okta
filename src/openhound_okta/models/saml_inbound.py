@@ -16,7 +16,6 @@ from openhound_saml_producer import (
     CONFLICTING_ACCOUNT_RECORDS,
     ISSUER_OMITTED_MISSING_ROW,
     NODE_DEFS,
-    ROUTE_OMITTED_CONFLICTING_PROPERTIES,
     RULE_OMITTED_UNKNOWN_EXPRESSION,
     AccountFact,
     BuildWarning,
@@ -38,7 +37,6 @@ from openhound_saml_producer.contract import (
 from openhound_saml_producer.facts import (
     AccountFieldFact,
 )
-from openhound_saml_producer.identity import shared_acs_id
 from openhound_saml_producer.shared import acs_node, issuer_node
 from openhound_saml_producer.sp import (
     account_resolution_field_node,
@@ -61,6 +59,7 @@ from openhound_okta.models.saml_common import (
     ROUTE_OMITTED_MISSING_ROW,
     SamlAsset,
     environment_id,
+    merge_routes,
     usable,
 )
 from openhound_okta.models.saml_outbound import SamlAssertionConsumerService
@@ -217,37 +216,18 @@ class InboundFacts:
     def _routes(
         self, lookup: OktaLookup, row: "SamlServiceProvider"
     ) -> list[RouteFact]:
-        """Return one route per endpoint, without an endpoint that rows contradict."""
+        """Return one route for each endpoint, with the properties that rows agree on."""
         rows = lookup.saml_sp_routes(row.idp_id)
         for route_id in sorted(set(row.acs_ids) - {route[0] for route in rows}):
             self._omit(row.idp_id, ROUTE_OMITTED_MISSING_ROW, f"route {route_id}")
-        routes: dict[str, RouteFact] = {}
-        conflicts: set[str] = set()
-        for route_id, acs_url, sp_entity_id, binding, index, is_default, source in rows:
-            if not (usable(acs_url) and usable(sp_entity_id)):
-                self._omit(
-                    row.idp_id, ROUTE_OMITTED_INVALID_ENDPOINT, f"route {route_id}"
-                )
-                continue
-            route = RouteFact(
-                acs_url=acs_url,
-                sp_entity_id=sp_entity_id,
-                binding=binding,
-                is_default=is_default,
-                index=index,
-                route_source=source,
-            )
-            endpoint = shared_acs_id(acs_url, sp_entity_id)
-            if routes.setdefault(endpoint, route) != route:
-                conflicts.add(endpoint)
-        for endpoint in conflicts:
-            del routes[endpoint]
-            self._omit(
-                row.idp_id,
-                ROUTE_OMITTED_CONFLICTING_PROPERTIES,
-                "one endpoint has routes with different properties",
-            )
-        return list(routes.values())
+        return merge_routes(
+            rows,
+            object_kind=nk.IDP,
+            object_id=row.idp_id,
+            on_invalid=lambda route_id: self._omit(
+                row.idp_id, ROUTE_OMITTED_INVALID_ENDPOINT, f"route {route_id}"
+            ),
+        )
 
     def account_edges(self, lookup: OktaLookup) -> Iterator[Edge]:
         """Stream the account edges of the provider, one account at a time."""

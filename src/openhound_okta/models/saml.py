@@ -1586,8 +1586,10 @@ def saml_sp_acs_rows(identity_provider) -> list[dict[str, Any]]:
         getattr(identity_provider, "saml_metadata_acs_endpoints", None) or []
     ):
         acs_url = _clean(getattr(endpoint, "url", None))
-        if not acs_url or acs_url in seen_urls:
+        if not acs_url:
             continue
+        # A repeated URL is another entry of one endpoint (SAML Metadata 2.0,
+        # section 2.2.3). Keep it: conversion merges the entries of an endpoint.
         seen_urls.add(acs_url)
         metadata_routes.append(
             {
@@ -1608,7 +1610,7 @@ def saml_sp_acs_rows(identity_provider) -> list[dict[str, Any]]:
                 "source_object_kind": nk.IDP,
                 "acs_url": route["acs_url"],
                 "sp_entity_id": sp_entity_id,
-                "index": (route["index"] if route["index"] is not None else row_index),
+                "index": route["index"],
                 "binding": route["binding"],
                 "is_default": route["is_default"],
                 "route_source": "identity_provider_metadata",
