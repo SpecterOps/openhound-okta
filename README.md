@@ -39,9 +39,9 @@ The collector also writes `SAML_*` nodes and edges for the SAML configuration
 of the Okta organization: applications where Okta is the identity provider, and
 identity providers where Okta is the service provider. See these pages:
 
-- [SAML nodes and edges](docs/saml.md): the inbound identity provider facts,
-  the attribute values from group expressions, and the Role values of the AWS
-  Account Federation application.
+- [SAML nodes and edges](docs/saml.md): the upgrade note for the changed node
+  IDs, the inbound identity provider facts, the attribute values from group
+  expressions, and the Role values of the AWS Account Federation application.
 - [OIN route evidence and resolver contract](docs/saml-oin-route-evidence.md):
   the SAML routes of catalog integrations. The collector prefers explicit
   deployed routes and otherwise fails closed unless a reviewed catalog resolver

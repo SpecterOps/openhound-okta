@@ -4,6 +4,109 @@ This page describes the `SAML_*` nodes and edges that `openhound-okta` writes.
 For the SAML routes of catalog integrations, see the [OIN route evidence and
 resolver contract](saml-oin-route-evidence.md).
 
+## Upgrade from an earlier collector version
+
+The collector now writes the `SAML_*` nodes with `openhound-saml-producer`. The
+library gives each of these nodes a new ID. An earlier collector version wrote
+the same nodes with other IDs. BloodHound adds the data of an upload to the
+graph. It does not remove nodes that the new upload no longer contains.
+
+### Node IDs that change
+
+All seven `SAML_*` node kinds that the collector writes get a new ID.
+
+| Node kind | Earlier ID | New ID |
+| --- | --- | --- |
+| `SAML_FederationProvider` | `OKTA:SAML:PROVIDER:<application ID>` | UUID |
+| `SAML_ServiceProvider` | `OKTA:SAML:SERVICE-PROVIDER:<identity provider ID>` | UUID |
+| `SAML_ClaimMapping` | `OKTA:SAML:CLAIM-MAPPING:<application ID>:<number>` | UUID |
+| `SAML_Issuer` | `OKTA:SAML:ISSUER:<application ID>` or `OKTA:SAML:TRUSTED-ISSUER:<hash>` | UUID |
+| `SAML_AssertionConsumerService` | `OKTA:SAML:ACS:<application ID>:<number>` or `OKTA:SAML:SP-ACS:<identity provider ID>:<number>` | UUID |
+| `SAML_AccountResolutionRule` | `OKTA:SAML:ACCOUNT-RESOLUTION-RULE:<identity provider ID>` | UUID |
+| `SAML_AccountResolutionField` | `OKTA:SAML:ACCOUNT-RESOLUTION-FIELD:<identity provider ID>:LOGIN` | UUID |
+
+Every earlier ID starts with `OKTA:SAML:`. Every new ID is a UUID. A UUID has no
+colon, so the two forms never match.
+
+These parts keep their ID:
+
+- All `Okta_*` nodes, including `Okta_Application`, `Okta_IdentityProvider`, and
+  `Okta_User`.
+- All `Okta_*` edges.
+- The names of all node kinds and edge kinds. No kind is renamed or removed.
+
+Every `SAML_*` edge has a `SAML_*` node at one end or at both ends. All `SAML_*`
+edges therefore point to the new nodes after an upgrade.
+
+### What you see after the first upload
+
+BloodHound keeps the earlier nodes and their edges, and adds the new nodes and
+their edges. Each native Okta object then has two SAML nodes: one with the
+earlier ID and one with the new ID. An Okta node, such as `Okta_Application` or
+`Okta_User`, has `SAML_*` edges to the earlier node and to the new node. Each
+set of nodes has its own route edges (`SAML_IssuesAssertionsTo` and
+`SAML_HasAssertionConsumerService`). The counts of `SAML_*` nodes and edges stay
+higher until you remove the earlier nodes.
+
+### Find the earlier nodes
+
+This query selects only the earlier nodes:
+
+```cypher
+MATCH (n:SAML)
+WHERE n.objectid STARTS WITH 'OKTA:SAML:'
+RETURN n
+```
+
+Only the earlier collector versions write an ID that starts with `OKTA:SAML:`.
+The new IDs are UUIDs, so the query cannot select a new node. To count the
+earlier nodes, replace `RETURN n` with `RETURN count(n)`.
+
+### Remove the earlier nodes
+
+Run the count query first. Then remove the nodes in one of the ways below.
+
+In BloodHound Community Edition, a Cypher delete is the only way to remove only
+these nodes. Follow these steps:
+
+1. Set `enable_cypher_mutations` to `true` in the BloodHound configuration
+   (environment variable `bhe_enable_cypher_mutations`). Restart BloodHound.
+2. Sign in as a Power User or an Administrator.
+3. Run this query in Cypher search on the Explore page:
+
+   ```cypher
+   MATCH (n:SAML)
+   WHERE n.objectid STARTS WITH 'OKTA:SAML:'
+   DETACH DELETE n
+   ```
+
+4. Run the count query again. The count must be 0.
+
+The query removes the earlier nodes and all edges that touch them. It does not
+remove any node with a new ID, any `Okta_*` node, or any data of other
+collectors.
+
+BloodHound Enterprise has the same Cypher delete. Follow the same steps.
+
+BloodHound Enterprise also deletes data that no upload refreshed within the
+retention period. The new uploads do not contain the earlier nodes and edges.
+Enterprise therefore deletes them after the retention period. The default is 7
+days. An administrator sets the period under Administration, BloodHound
+Configuration. Enterprise does not delete the data when an administrator turns
+off reconciliation.
+
+Do not use the Database Management page to remove these nodes. Each of its
+options removes more than the earlier nodes:
+
+- **Sourceless data** removes every node that has no registered source kind. The
+  collector files do not name a source kind. If nothing else registered the
+  `Okta` and `SAML` kinds, this option removes all `Okta_*` and `SAML_*` nodes,
+  new and earlier.
+- Deleting a source kind removes every node of that kind. The new `SAML_*` nodes and the
+  `SAML_*` nodes of other collectors have the same `SAML` kind as the earlier
+  nodes.
+- **All data** removes the whole graph.
+
 ## Inbound SAML nodes and edges
 
 The `SAML_*` nodes and edges of an inbound identity provider (Okta as the
@@ -45,9 +148,8 @@ identity only and this code, and writes no edge for it. Identical repeated rows
 write the same node and edges more than once. The collector does not handle
 this case, and a real collection does not give it.
 
-The library IDs differ from the IDs of earlier collector versions. An upload
-does not remove the earlier nodes. They age out under the normal retention of
-the instance. Operators may purge the instance when a clean graph is needed.
+The library IDs differ from the IDs of earlier collector versions. See
+[Upgrade from an earlier collector version](#upgrade-from-an-earlier-collector-version).
 
 ## Outbound SAML nodes and edges
 
@@ -108,9 +210,6 @@ A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
 Format is `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` in a new
 collection. A saved collection of an earlier version keeps the 1.0 URI.
 
-The library IDs differ from the IDs of earlier collector versions. An upload
-does not remove the earlier nodes. They age out under the normal retention of
-the instance. Operators may purge the instance when a clean graph is needed.
 The `SAML_EligibleFor` edge has `assignment_source` (`direct_assignment` for a
 user assignment, `group_assignment` for a group assignment) and the extra
 `okta_source_properties`. The claim mapping node has `okta_expression` and
