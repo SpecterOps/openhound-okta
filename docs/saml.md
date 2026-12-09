@@ -64,36 +64,38 @@ earlier nodes, replace `RETURN n` with `RETURN count(n)`.
 
 ### Remove the earlier nodes
 
-Run the count query first. Then remove the nodes in one of the ways below.
+BloodHound Enterprise removes the earlier nodes without an action from you.
+Reconciliation deletes each node that no upload refreshed within the retention
+period. The default period is 7 days. The new uploads do not contain the
+earlier nodes, so Enterprise deletes them after that period. An edge cannot
+stay without its two nodes, so the earlier edges go with the nodes.
+Reconciliation must be on, which is the default. Cypher delete queries are not
+available on BloodHound Enterprise tenants.
 
-In BloodHound Community Edition, a Cypher delete is the only way to remove only
-these nodes. Follow these steps:
+BloodHound Community Edition does not delete nodes after a retention period.
+Use one of these two ways:
 
-1. Set `enable_cypher_mutations` to `true` in the BloodHound configuration
-   (environment variable `bhe_enable_cypher_mutations`). Restart BloodHound.
-2. Sign in as a Power User or an Administrator.
-3. Run this query in Cypher search on the Explore page:
+- Start with a new, empty instance and upload the data of the new collector
+  version only.
+- Remove the earlier nodes with a Cypher delete query. Follow these steps:
 
-   ```cypher
-   MATCH (n:SAML)
-   WHERE n.objectid STARTS WITH 'OKTA:SAML:'
-   DETACH DELETE n
-   ```
+  1. Set `enable_cypher_mutations` to `true` in the BloodHound configuration
+     (environment variable `bhe_enable_cypher_mutations`). Restart BloodHound.
+  2. Sign in as a Power User or an Administrator.
+  3. Run the count query from the section above. Record the count.
+  4. Run this query in Cypher search on the Explore page:
 
-4. Run the count query again. The count must be 0.
+     ```cypher
+     MATCH (n:SAML)
+     WHERE n.objectid STARTS WITH 'OKTA:SAML:'
+     DETACH DELETE n
+     ```
 
-The query removes the earlier nodes and all edges that touch them. It does not
-remove any node with a new ID, any `Okta_*` node, or any data of other
-collectors.
+  5. Run the count query again. The count must be 0.
 
-BloodHound Enterprise has the same Cypher delete. Follow the same steps.
-
-BloodHound Enterprise also deletes data that no upload refreshed within the
-retention period. The new uploads do not contain the earlier nodes and edges.
-Enterprise therefore deletes them after the retention period. The default is 7
-days. An administrator sets the period under Administration, BloodHound
-Configuration. Enterprise does not delete the data when an administrator turns
-off reconciliation.
+  The query removes the earlier nodes and all edges that touch them. It does
+  not select a node with a new ID, an `Okta_*` node, or a node of a different
+  collector.
 
 Do not use the Database Management page to remove these nodes. Each of its
 options removes more than the earlier nodes:
