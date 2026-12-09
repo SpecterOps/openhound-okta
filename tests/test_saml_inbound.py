@@ -344,16 +344,32 @@ def test_blank_issuer_stops_nothing_and_gives_no_trust_edge(tmp_path: Path) -> N
     assert not [n for n in nodes if "SAML_Issuer" in n["kinds"]]
 
 
-def test_routes_that_disagree_about_one_endpoint_are_omitted(tmp_path: Path) -> None:
-    idp = _identity_provider(policy=_automatic_username_policy())
-    first = saml_sp_acs_rows(idp)[0]
-    second = {**first, "id": f"{first['id']}:copy", "binding": "HTTP-Redirect"}
-    nodes, edges = _convert(
-        tmp_path, {"saml_sp_assertion_consumer_services": [first, second]}, idp
+def test_rows_of_one_endpoint_give_one_route_with_the_properties_that_agree(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    url = "https://example.okta.test/sso/saml2/0oa_idp"
+    idp = _identity_provider(
+        policy=_automatic_username_policy(),
+        saml_metadata_entity_id="https://www.okta.com/saml2/service-provider",
+        saml_metadata_acs_endpoints=[
+            {"url": url, "binding": "HTTP-POST", "is_default": True},
+            {"url": url, "binding": "HTTP-Redirect", "index": 1},
+        ],
     )
 
-    assert "route_omitted_conflicting_properties" in _provider(nodes)["omitted_facts"]
-    assert "SAML_HasAssertionConsumerService" not in {e["kind"] for e in edges}
+    with caplog.at_level(logging.WARNING):
+        nodes, edges = _convert(tmp_path, {}, idp)
+
+    # The rows state different bindings, so the route has none. Only one row
+    # states the index and only one the default flag, so the route keeps them.
+    (route,) = [e for e in edges if e["kind"] == "SAML_HasAssertionConsumerService"]
+    assert "binding" not in route["properties"]
+    assert (route["properties"]["index"], route["properties"]["is_default"]) == (
+        1,
+        True,
+    )
+    assert "omitted_facts" not in _provider(nodes)
+    assert caplog.text.count("reason=route_properties_differ") == 1
 
 
 def test_provider_rows_that_disagree_give_one_marked_identity(tmp_path: Path) -> None:
