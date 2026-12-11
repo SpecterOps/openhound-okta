@@ -347,6 +347,7 @@ def test_aws_govcloud_route_is_marked_as_an_observed_trace():
     assert resolution.diagnostics == ()
     assert route.acs_url == "https://signin.amazonaws-us-gov.com/saml"
     assert route.sp_entity_id == "urn:amazon:webservices"
+    assert route.acs_source_field == "documented_static_aws_govcloud_acs"
     assert route.route_source == "observed_okta_trace_aws_govcloud_route"
 
 

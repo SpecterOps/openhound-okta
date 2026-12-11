@@ -97,6 +97,13 @@ The evidence for each route:
   the audience `urn:amazon:webservices`. Sign-ins on a test range showed it
   (`SpecterOps/GlobalTechRange#1663`, 2026-12-06). The lab case
   `amazon-aws-default` of `SpecterOps/GlobalTechRange#1914` showed it again.
+  The AWS IAM page
+  [Configure SAML assertions for the authentication response](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_saml_assertions.html),
+  read 2026-12-11, says: "The Recipient attribute must include a value that
+  matches the AWS sign-in endpoint URL." It also says: "For the AWS value, you
+  can also use the global sign-in endpoint `https://signin.aws.amazon.com/saml`."
+  The page states no commercial Audience value. It says that the `saml:aud`
+  context key "comes from the SAML *recipient* attribute".
 - **Commercial, ACS override.** The lab case `amazon-aws-acs-override` of
   `SpecterOps/GlobalTechRange#1914` shows that Okta sent the override URL as
   both Destination and Recipient. The audience did not change. The Okta page
@@ -104,11 +111,23 @@ The evidence for each route:
   says: "If your type isn't listed, you can set your desired ACS URL in the ACS
   URL field." It also says: "If your environment type is listed, you don't need
   to enter your ACS URL."
-- **GovCloud, no override.** The lab case `amazon-aws-us-gov` of
-  `SpecterOps/GlobalTechRange#1914` shows that Okta sent `https://signin.amazonaws-us-gov.com/saml`
-  as both Destination and Recipient, and `urn:amazon:webservices` as the audience.
-  This shows what Okta sends. No sign-in to an AWS GovCloud account was made. So
-  this route does not prove that AWS GovCloud accepts the ACS URL or the audience.
+- **GovCloud, no override.** The ACS is documented by AWS. The
+  [AWS GovCloud (US) User Guide, Identity and Access Management](https://docs.aws.amazon.com/govcloud-us/latest/UserGuide/govcloud-iam.html),
+  section "How IAM differs", read 2026-12-11, says: "When configuring SAML
+  Applications for single sign on in AWS GovCloud (US), the SAML Audience and
+  ACS links will be different than those used in the standard Regions." It
+  gives "Application ACS URL: `https://signin.amazonaws-us-gov.com/saml`" and
+  "Application SAML audience: `urn:amazon:webservices:govcloud`".
+  The audience is observed, not documented. The lab case `amazon-aws-us-gov` of
+  `SpecterOps/GlobalTechRange#1914` shows that Okta sent
+  `https://signin.amazonaws-us-gov.com/saml` as both Destination and Recipient,
+  and `urn:amazon:webservices` as the audience. This shows what Okta sends. No
+  sign-in to an AWS GovCloud account was made, so no test shows which audience
+  AWS GovCloud accepts.
+  Consequence: AWS documents a different audience from the one that Okta sends.
+  A service provider node that an AWS collector writes with
+  `urn:amazon:webservices:govcloud` does not match this route's SP entity ID
+  `urn:amazon:webservices`.
 
 The lab cases ran on Okta Preview2, lab revision `2b4d115`, on 2026-12-11. The
 cases `amazon-aws-group-mapping` and `amazon-aws-join-all-roles` sent the
@@ -130,7 +149,9 @@ Gaps:
 - No lab trace or document covers GovCloud with an override. The collector gives
   no route for it.
 - No lab trace or document covers any other environment type. The schema permits none.
-- No sign-in proves that AWS GovCloud accepts the GovCloud ACS URL or the audience.
+- No sign-in proves which GovCloud audience AWS accepts: the one that Okta sends
+  (`urn:amazon:webservices`) or the one that AWS documents
+  (`urn:amazon:webservices:govcloud`).
 
 ### Asana default promotion
 

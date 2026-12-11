@@ -374,7 +374,9 @@ The work item is `SpecterOps/saml-og-research#88`.
 
   The schema permits only these two environment types. Other cases get no
   route. The GovCloud route is marked as an observed Okta trace, not as a
-  documented route. No sign-in shows that AWS GovCloud accepts it. The evidence
+  documented route. AWS documents the GovCloud audience
+  `urn:amazon:webservices:govcloud`, which differs from the audience that Okta
+  sends, and no sign-in shows that AWS GovCloud accepts it. The evidence
   is in the [route evidence](saml-oin-route-evidence.md#aws-account-federation-route).
   This change does not change `RoleSessionName` handling. Part B of
   `SpecterOps/saml-og-research#88` owns it.
