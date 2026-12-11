@@ -455,11 +455,14 @@
       },
       "kind": "SAML_HasClaimValue",
       "properties": {
-        "canonical_match_values": [],
+        "canonical_match_values": [
+          "all.aws@preview1.baseline.example.test"
+        ],
         "composed": false,
-        "incomplete": true,
-        "incomplete_reason": "role_session_name_source_unproven",
-        "match_values": [],
+        "incomplete": false,
+        "match_values": [
+          "all.aws@preview1.baseline.example.test"
+        ],
         "producer_environmentid": "00O-PREVIEW1",
         "producer_extension": "openhound-okta",
         "relationship_context_version": "saml-relationship-context-v0.5.0",
