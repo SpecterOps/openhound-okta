@@ -288,6 +288,38 @@ def test_asana_provider_uses_observed_default_route():
     assert route.sp_entity_source_field == "observed_static_asana_audience"
 
 
+@pytest.mark.parametrize(
+    "override_acs_url",
+    [None, "", " "],
+)
+def test_aws_account_federation_has_a_route_for_commercial_without_override(
+    override_acs_url,
+):
+    resolution = resolve_oin_routes(
+        "amazon_aws",
+        {"awsEnvironmentType": "aws.amazon", "overrideAcsURL": override_acs_url},
+    )
+
+    assert resolution.diagnostics == ()
+    assert len(resolution.routes) == 1
+
+
+@pytest.mark.parametrize(
+    "app_settings",
+    [
+        {"awsEnvironmentType": "aws.amazon.us-gov", "overrideAcsURL": None},
+        {"awsEnvironmentType": "aws.amazon.cn", "overrideAcsURL": None},
+        {"awsEnvironmentType": "aws.amazon", "overrideAcsURL": "https://acs.test/x"},
+        {"awsEnvironmentType": "aws.amazon"},
+        {"overrideAcsURL": None},
+    ],
+)
+def test_aws_account_federation_has_no_route_outside_the_commercial_profile(
+    app_settings,
+):
+    assert resolve_oin_routes("amazon_aws", app_settings) == OinRouteResolution()
+
+
 def test_miro_provider_preserves_complete_miro_custom_route():
     resolution = resolve_oin_routes(
         "realtime_board",

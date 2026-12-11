@@ -4,6 +4,7 @@ from string import Formatter
 from typing import Any
 
 from .contract import OinRouteResolution, SamlRouteEvidence, route_resolution
+from .validators import present_string
 
 
 ValueValidator = Callable[[Any], str | None]
@@ -19,6 +20,26 @@ class RouteVariable:
     @property
     def source_field(self) -> str:
         return f"settings.app.{self.app_field}"
+
+
+@dataclass(frozen=True)
+class RouteCondition:
+    """A `settings.app` value that must hold for a profile to apply.
+
+    `equals=None` requires the field to be present and null or blank. Like the
+    Miro default, an omitted field does not prove the default was selected.
+    """
+
+    app_field: str
+    equals: str | None
+
+    def holds(self, app_settings: Mapping[str, Any]) -> bool:
+        if self.equals is None:
+            return (
+                self.app_field in app_settings
+                and present_string(app_settings[self.app_field]) is None
+            )
+        return app_settings.get(self.app_field) == self.equals
 
 
 @dataclass(frozen=True)
@@ -45,10 +66,18 @@ class RouteProfile:
     extraction_mode: str
     evidence_references: tuple[str, ...]
     evidence_reviewed_at: str
+    conditions: tuple[RouteCondition, ...] = ()
 
     @property
     def app_fields(self) -> tuple[str, ...]:
-        return tuple(variable.app_field for variable in self.variables)
+        return tuple(
+            dict.fromkeys(
+                (
+                    *(variable.app_field for variable in self.variables),
+                    *(condition.app_field for condition in self.conditions),
+                )
+            )
+        )
 
     def __post_init__(self) -> None:
         if not self.profile_id or not self.app_keys or not self.routes:
@@ -115,6 +144,10 @@ class RouteProfile:
             raise ValueError(f"OIN profile {self.profile_id} has unused variables")
 
     def resolve(self, app_settings: Mapping[str, Any]) -> OinRouteResolution:
+        # A variant the profile does not cover gets no route and no diagnostic,
+        # so the caller reports its usual missing-evidence result.
+        if not all(condition.holds(app_settings) for condition in self.conditions):
+            return OinRouteResolution()
         values: dict[str, str] = {}
         diagnostics: list[str] = []
         variables_by_name = {variable.name: variable for variable in self.variables}

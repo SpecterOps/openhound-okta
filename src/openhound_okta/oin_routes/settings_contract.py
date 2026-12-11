@@ -28,11 +28,13 @@ DIRECT_SAML_ROUTE_APP_SETTING_PROPERTIES = frozenset(
 RESOLVER_SELECTOR_APP_SETTING_PROPERTIES = frozenset(
     {
         "aud_restriction",
+        "aws_environment_type",
         "base_url",
         "domain",
         "enterprise_name",
         "github_org",
         "org_name",
+        "override_acs_url",
         "sub_domain",
     }
 )
