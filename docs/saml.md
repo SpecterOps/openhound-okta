@@ -366,14 +366,17 @@ The work item is `SpecterOps/saml-og-research#88`.
   Pattern must give one provider ARN and one role ARN.
 - **Route.** Okta returns no ACS URL and no audience for this application. The
   catalog gives the SP entity ID `urn:amazon:webservices` in three cases:
-  - the commercial type (`aws.amazon`) with no `overrideAcsURL`, with ACS
-    `https://signin.aws.amazon.com/saml`;
-  - the commercial type with a valid `overrideAcsURL`, with that URL as the ACS; and
-  - the GovCloud type (`amazonaws-us-gov`) with no `overrideAcsURL`, with ACS
+  - The commercial type (`aws.amazon`) with no `overrideAcsURL`. The ACS is
+    `https://signin.aws.amazon.com/saml`.
+  - The commercial type with a valid `overrideAcsURL`. The ACS is that URL.
+  - The GovCloud type (`amazonaws-us-gov`) with no `overrideAcsURL`. The ACS is
     `https://signin.amazonaws-us-gov.com/saml`.
 
   The schema permits only these two environment types. Other cases get no
-  route. The GovCloud route is marked as an observed Okta trace, not as a
+  route. When an application stops meeting a case, for example after a change
+  of `overrideAcsURL`, the collector stops writing its route. BloodHound does
+  not remove the ACS node of an earlier upload when a new upload no longer
+  contains it (see [Remove the earlier nodes](#remove-the-earlier-nodes)). The GovCloud route is marked as an observed Okta trace, not as a
   documented route. AWS documents the GovCloud audience
   `urn:amazon:webservices:govcloud`, which differs from the audience that Okta
   sends, and no sign-in shows that AWS GovCloud accepts it. The evidence
