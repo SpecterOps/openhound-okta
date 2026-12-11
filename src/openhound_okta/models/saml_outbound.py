@@ -503,6 +503,8 @@ class SamlClaimMapping(SamlAsset):
             ),
             source_field=self.source_property,
             summary=f"{self.claim_name} claim of {self.app_label}",
+            # Same text as the provider node name, so the title names that provider.
+            provider_label=self.app_label or self.app_name,
             projection=projection,
             extras={
                 "okta_expression": self.expression,
