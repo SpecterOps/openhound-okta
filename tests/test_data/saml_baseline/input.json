@@ -301,11 +301,29 @@
         "sign_on_mode": "SAML_2_0",
         "settings": {
           "app": {
-            "awsEnvironmentType": "aws.amazon.us-gov",
+            "awsEnvironmentType": "amazonaws-us-gov",
             "overrideAcsURL": null
           },
           "signOn": {
             "idpIssuer": "urn:example:okta:aws-govcloud"
+          }
+        }
+      },
+      {
+        "id": "0oa-aws-govcloud-override",
+        "orn": "orn:okta:application:0oa-aws-govcloud-override",
+        "name": "amazon_aws",
+        "label": "AWS Account Federation (GovCloud, ACS override)",
+        "status": "ACTIVE",
+        "created": "2026-01-01T00:00:00Z",
+        "sign_on_mode": "SAML_2_0",
+        "settings": {
+          "app": {
+            "awsEnvironmentType": "amazonaws-us-gov",
+            "overrideAcsURL": "https://acs.example.test/saml"
+          },
+          "signOn": {
+            "idpIssuer": "urn:example:okta:aws-govcloud-override"
           }
         }
       },
