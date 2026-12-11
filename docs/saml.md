@@ -364,12 +364,20 @@ The work item is `SpecterOps/saml-og-research#88`.
   `(?{{accountid}}` one time each. Each group name is tested four ways: the
   full name or a part of it, with and without letter case. The Role Value
   Pattern must give one provider ARN and one role ARN.
-- **Route.** Okta returns no ACS URL and no audience for this application. For
-  the commercial environment type (`aws.amazon`) with no `overrideAcsURL`, the
-  catalog gives the route `https://signin.aws.amazon.com/saml` with the SP
-  entity ID `urn:amazon:webservices`. Other environment types and a set
-  `overrideAcsURL` get no route. The evidence is in the
-  [route evidence](saml-oin-route-evidence.md#aws-account-federation-commercial-route).
+- **Route.** Okta returns no ACS URL and no audience for this application. The
+  catalog gives the SP entity ID `urn:amazon:webservices` in three cases:
+  - the commercial type (`aws.amazon`) with no `overrideAcsURL`, with ACS
+    `https://signin.aws.amazon.com/saml`;
+  - the commercial type with a valid `overrideAcsURL`, with that URL as the ACS; and
+  - the GovCloud type (`amazonaws-us-gov`) with no `overrideAcsURL`, with ACS
+    `https://signin.amazonaws-us-gov.com/saml`.
+
+  The schema permits only these two environment types. Other cases get no
+  route. The GovCloud route is marked as an observed Okta trace, not as a
+  documented route. No sign-in shows that AWS GovCloud accepts it. The evidence
+  is in the [route evidence](saml-oin-route-evidence.md#aws-account-federation-route).
+  This change does not change `RoleSessionName` handling. Part B of
+  `SpecterOps/saml-og-research#88` owns it.
 - **`RoleSessionName`.** The value is always empty and incomplete. A custom
   `RoleSessionName` statement on this application is kept and is also
   incomplete.
