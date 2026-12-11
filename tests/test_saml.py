@@ -2811,6 +2811,7 @@ def _aws_user(
     other_members: tuple[str, ...] = (),
     reported: dict[str, int | None] | None = None,
     omit: tuple[str, ...] = (),
+    **user_fields,
 ) -> ApplicationUser:
     """Build a user of an amazon_aws app whose lookup is a real DuckDB schema.
 
@@ -2907,6 +2908,7 @@ def _aws_user(
         app_status="ACTIVE",
         app_settings=app_settings,
         profile=profile or {},
+        **user_fields,
     )
     user._lookup = OktaLookup(connection)
     return user
@@ -2924,7 +2926,7 @@ def _claims_by_name(user: ApplicationUser) -> dict[str, Any]:
     }
 
 
-def test_aws_application_emits_role_and_incomplete_role_session_name() -> None:
+def test_aws_application_emits_role_and_the_application_user_name() -> None:
     user = _aws_user(
         {
             "useGroupMapping": True,
@@ -2945,9 +2947,27 @@ def test_aws_application_emits_role_and_incomplete_role_session_name() -> None:
         "arn:aws:iam::123456789012:role/Admin"
     ]
     assert (role.incomplete, getattr(role, "incomplete_reason", None)) == (False, None)
+    # The application user name, not the login or the email of the profile.
     session_name = claims[AWS_ROLE_ATTRIBUTE + "SessionName"]
-    assert (session_name.match_values, session_name.incomplete) == ([], True)
-    assert session_name.incomplete_reason == "role_session_name_source_unproven"
+    assert session_name.match_values == ["alice.saml@example.test"]
+    assert session_name.incomplete is False
+
+
+@pytest.mark.parametrize("credentials", [None, {}, {"userName": "  "}])
+def test_aws_role_session_name_without_an_application_user_name_is_incomplete(
+    credentials, caplog
+) -> None:
+    user = _aws_user({}, credentials=credentials)
+
+    with caplog.at_level("WARNING"):
+        session_name = _claims_by_name(user)[AWS_ROLE_ATTRIBUTE + "SessionName"]
+
+    assert session_name.match_values == []
+    assert (session_name.incomplete, session_name.incomplete_reason) == (
+        True,
+        "app_user_name_missing",
+    )
+    assert "reason=app_user_name_missing kind=Okta_User id=00u_saml_user" in caplog.text
 
 
 def test_aws_custom_role_statement_conflicts_with_the_application_settings() -> None:

@@ -53,6 +53,9 @@ class IncompleteReason(StrEnum):
     IDENTITY_PROVIDER_ARN_UNUSABLE = "identity_provider_arn_unusable"  # rule 2, step 5
     ROLE_NAME_NOT_PLAIN = "role_name_not_plain"  # item 7
     ROLE_PAIR_RULE_UNPROVEN = "role_pair_rule_unproven"  # item 1
+    APP_USER_NAME_MISSING = "app_user_name_missing"  # Issue #260
+    # Only for a custom `RoleSessionName` statement (item 6): Okta does not say
+    # whether the statement or the application user name wins.
     ROLE_SESSION_NAME_SOURCE_UNPROVEN = "role_session_name_source_unproven"  # item 6
 
 
@@ -537,6 +540,22 @@ def role_value(profile: Mapping[str, Any] | None, sources: AwsRoleSources) -> Ro
             # Rule 3, step 5: Okta does not document which source wins.
             reasons.add(IncompleteReason.ROLE_SOURCE_PRECEDENCE_UNPROVEN)
     return RoleValue(tuple(dict.fromkeys(pairs + mapped)), first_reason(reasons))
+
+
+def role_session_name(app_user_name: str | None) -> RoleValue:
+    """Return the `RoleSessionName` value of one assignment.
+
+    Okta sends the application user name of the assignment
+    (`credentials.userName`), not the login or the email of the user profile.
+    The OIN lab of SpecterOps/GlobalTechRange#1914 (2026-12-11, Okta Preview2)
+    shows this in five traces, with a user whose login, email, and application
+    user name differ. The value is exact: Okta applies no transform. An
+    assignment with no application user name has no value and no fallback.
+    """
+
+    if app_user_name and app_user_name.strip():
+        return RoleValue((app_user_name,), None)
+    return RoleValue((), IncompleteReason.APP_USER_NAME_MISSING)
 
 
 def read_aws_role_sources(
