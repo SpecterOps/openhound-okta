@@ -643,6 +643,9 @@
         "profile": {
           "login": "all@preview1.baseline.example.test"
         },
+        "credentials": {
+          "userName": "all.aws@preview1.baseline.example.test"
+        },
         "status": "ACTIVE",
         "app_id": "0oa-aws-catalog",
         "app_name": "amazon_aws",
