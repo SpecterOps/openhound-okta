@@ -31,9 +31,9 @@ and release versioning.
 The registry supports two implementations behind one typed, multi-route
 contract:
 
-- declarative profiles for validated variables, exact route templates, and
-  optional conditions on exact `settings.app` values; and
-- small code resolvers for exceptional conditional behavior.
+- Declarative profiles for validated variables, exact route templates, and
+  optional conditions on exact `settings.app` values.
+- Small code resolvers for exceptional conditional behavior.
 
 The registry rejects duplicate application keys. Resolvers preserve distinct
 ACS/entity tuples when their index, binding, or default metadata differs and
