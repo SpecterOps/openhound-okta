@@ -31,7 +31,8 @@ and release versioning.
 The registry supports two implementations behind one typed, multi-route
 contract:
 
-- declarative profiles for validated variables and exact route templates; and
+- declarative profiles for validated variables, exact route templates, and
+  optional conditions on exact `settings.app` values; and
 - small code resolvers for exceptional conditional behavior.
 
 The registry rejects duplicate application keys. Resolvers preserve distinct
@@ -42,6 +43,7 @@ remove only exact duplicate tuples.
 
 | Okta application key | Required source evidence | Normalized route |
 | --- | --- | --- |
+| `amazon_aws` | `settings.app.awsEnvironmentType` is `aws.amazon`, and `settings.app.overrideAcsURL` is present and null or blank | ACS `https://signin.aws.amazon.com/saml`; entity `urn:amazon:webservices` |
 | `asana` | Standard catalog integration with all explicit ACS and entity route fields absent from `settings.signOn`; incomplete explicit route data fails closed, while complete explicit route data is authoritative | ACS `https://app.asana.com/-/saml/consume`; entity `https://app.asana.com` |
 | `okta_org2org` | `settings.app.acsUrl` and `settings.app.audRestriction` | Exact collected ACS and entity values |
 | `jamfsoftwareserver` | Validated `settings.app.domain` | ACS `https://<domain>/saml/SSO`; entity `https://<domain>/saml/metadata` |
@@ -56,6 +58,44 @@ Each provider records its evidence references and review date in the registry.
 Adding another family requires current authoritative route documentation,
 source-shaped fixtures, negative cases, and explicit provenance for every route
 component.
+
+### AWS Account Federation commercial route
+
+Okta returns no ACS field and no audience field for the `amazon_aws`
+application. The profile gives a route only when two conditions hold. The
+environment type is `aws.amazon` (commercial AWS), and `overrideAcsURL` is
+present and null or blank. An omitted `overrideAcsURL` does not prove that no
+override exists, so it gets no route. For every other case the profile gives no
+route and no diagnostic. The application then gets the usual
+`okta_route_omitted_missing_evidence` result. The cases are:
+
+- another environment type, for example GovCloud or China;
+- a set `overrideAcsURL`; and
+- a missing `awsEnvironmentType` or `overrideAcsURL`.
+
+The two route values come from these sources. The read date of both Okta pages
+is 2026-12-11.
+
+- ACS `https://signin.aws.amazon.com/saml`. The Okta SAML document
+  [How to Configure SAML 2.0 for Amazon Web Service](https://saml-doc.okta.com/SAML_Docs/How-to-Configure-SAML-2.0-for-Amazon-Web-Service.html)
+  shows the trust policy condition `"SAML:aud": "https://signin.aws.amazon.com/saml"`.
+  The page states no ACS URL value and no separate audience value.
+- Audience `urn:amazon:webservices`. No document gives it. Real sign-ins on a
+  test range showed it (`SpecterOps/GlobalTechRange#1663`, sign-ins of
+  2026-12-06): Okta sent Audience `urn:amazon:webservices`, and Recipient and
+  POST URL `https://signin.aws.amazon.com/saml`. The AWS SAML collector writes
+  the same two values.
+
+Okta documents why the environment type controls the route. The page
+[Configure the Amazon Web Services Account Federation app in Okta](https://help.okta.com/en-us/content/topics/deploymentguides/aws/aws-configure-aws-app.htm)
+says: "If your type isn't listed, you can set your desired ACS URL in the ACS
+URL field." It also says: "If your environment type is listed, you don't need
+to enter your ACS URL."
+
+Gaps. No document and no sign-in gives the ACS and the audience for the other
+environment types or for a set `overrideAcsURL`, so the collector writes no
+route for them. The `RoleSessionName` source is also not proven. The collector
+still writes that value as incomplete (`role_session_name_source_unproven`).
 
 ### Asana default promotion
 
