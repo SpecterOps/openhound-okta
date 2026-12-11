@@ -138,11 +138,10 @@ The graph marks the evidence on the `SAML_IssuesAssertionsTo` edge. Its
 value starts with `observed_okta_trace`, so a reader can see that the route is
 not documented. The graph has no separate caveat field.
 
-This change does not change `RoleSessionName` handling. The collector still writes
-that value as incomplete (`role_session_name_source_unproven`). Part B of
-`SpecterOps/saml-og-research#88` owns it. The lab traces show that
-`RoleSessionName` and NameID equal the `credentials.userName` of the application
-assignment for the lab user. This change does not use that result.
+The same lab traces show that `RoleSessionName` and NameID equal the
+`credentials.userName` of the application assignment. The route does not use it.
+The collector uses it for `RoleSessionName`; see "SAML Role values of the AWS
+Account Federation application" in [SAML nodes and edges](saml.md).
 
 Gaps:
 

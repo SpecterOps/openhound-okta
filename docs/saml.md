@@ -344,7 +344,8 @@ attribute statement. The producer adds a claim mapping for `Role` and one for
 edge for each user and mapping. The sources of each rule are in the SAML
 contract guide, section 11, "Okta: the settings of the AWS Account Federation
 application" (`docs/openhound-saml-contract-guide.md` in `saml-og-research`).
-The work item is `SpecterOps/saml-og-research#88`.
+The work items are `SpecterOps/saml-og-research#88` and, for
+`RoleSessionName`, `SpecterOps/saml-og-research#260`.
 
 - **Roles on an assignment.** The roles are `samlRoles` in the profile of the
   application user, or `role` if the list is empty. With `joinAllRoles`, the
@@ -381,11 +382,33 @@ The work item is `SpecterOps/saml-og-research#88`.
   `urn:amazon:webservices:govcloud`, which differs from the audience that Okta
   sends, and no sign-in shows that AWS GovCloud accepts it. The evidence
   is in the [route evidence](saml-oin-route-evidence.md#aws-account-federation-route).
-  This change does not change `RoleSessionName` handling. Part B of
-  `SpecterOps/saml-og-research#88` owns it.
-- **`RoleSessionName`.** The value is always empty and incomplete. A custom
-  `RoleSessionName` statement on this application is kept and is also
-  incomplete.
+- **`RoleSessionName`.** The value is the application user name of the
+  assignment (`credentials.userName` of the application user), written exactly
+  as Okta returns it. It is not the login or the email of the user. The
+  collector reads it from the application user rows that it already collects,
+  for direct and for group assignments (see "Evidence" below). It adds no API
+  call and no query. A user with no application user name, or a blank one, has
+  an incomplete value with the reason `app_user_name_missing`. The collector
+  logs one line for that user and continues. It does not use the login or the
+  email in its place. A custom `RoleSessionName` statement on this application
+  is kept. It is incomplete, because Okta does not say if the statement or the
+  application user name wins.
+- **Evidence for `RoleSessionName`.** The OIN lab of
+  `SpecterOps/GlobalTechRange#1914` (Okta Preview2, 2026-12-11) made five
+  assertions for `amazon_aws`. The test user had a different login, email, and
+  application user name. In every assertion, `RoleSessionName` and the NameID
+  were equal to the application user name of the assignment. For group
+  assignments, a saved collection of `SpecterOps/GlobalTechRange#1663` shows that
+  Okta returns `credentials.userName` on all 908 group-scope `amazon_aws`
+  application user rows. The lab result does not say that a trace used a group
+  assignment, so no assertion is known to show that Okta sends the same value
+  for a group assignment. AWS accepted the sign-ins of the three range applications
+  (`SpecterOps/GlobalTechRange#1904`). Those applications have one value for
+  login, email, and application user name, so the sign-ins do not show which
+  field AWS received. AWS acceptance is shown only where the three fields are
+  equal. The collector does not check the AWS rules for a session name (2 to 64
+  characters of a limited set). A value outside those rules is written as
+  collected.
 
 A custom attribute statement for `Role` on this application is also read, as
 for other applications. Its value gets the roles from the settings added and is
@@ -412,4 +435,5 @@ first in this table is written.
 | `identity_provider_arn_unusable` | `identityProviderArn` is missing or is not a SAML provider ARN without a comma in its name (Issue rule 2, step 5). |
 | `role_name_not_plain` | A role name, on a user or a group, is not text or not a plain IAM role name, for example a name from the old setting Connected Accounts IDs (item 7). |
 | `role_pair_rule_unproven` | The value has a pair made from a role name on an assignment (item 1). |
-| `role_session_name_source_unproven` | The source of the `RoleSessionName` value is not documented (item 6). |
+| `app_user_name_missing` | The assignment has no application user name (`credentials.userName`), so the `RoleSessionName` value is empty. The login and the email are not used in its place. |
+| `role_session_name_source_unproven` | A custom `RoleSessionName` statement exists. Okta does not say if it wins over the application user name (item 6). |
