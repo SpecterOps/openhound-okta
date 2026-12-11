@@ -85,11 +85,12 @@ OIN_ROUTE_PROFILES = (
                 sp_entity="urn:amazon:webservices",
                 acs_variables=(),
                 sp_entity_variables=(),
-                acs_static_source="observed_static_aws_govcloud_acs",
+                # The ACS is documented by AWS for GovCloud. The audience is what
+                # Okta sent in a lab trace. AWS documents a different GovCloud
+                # audience (urn:amazon:webservices:govcloud), and no sign-in shows
+                # which audience AWS accepts. The route_source marks this evidence.
+                acs_static_source="documented_static_aws_govcloud_acs",
                 sp_entity_static_source="observed_static_aws_govcloud_audience",
-                # Caveat: these values are what Okta sent in a lab trace. No
-                # sign-in to an AWS GovCloud account shows that AWS accepts the
-                # audience. The distinct route_source marks this evidence.
                 route_source="observed_okta_trace_aws_govcloud_route",
                 conditions=(
                     RouteCondition(
@@ -103,12 +104,16 @@ OIN_ROUTE_PROFILES = (
         target_product_family="aws",
         route_source="documented_aws_commercial_default_route",
         extraction_mode="allowlisted_static_default_route",
-        # ACS: Okta's trust policy example (SAML:aud). Audience: observed in
-        # the sign-ins of GlobalTechRange#1663 on 2026-12-06 and in the Okta
-        # lab cases of GlobalTechRange#1914 on 2026-12-11; no document gives it.
+        # ACS: AWS sign-in endpoint (AWS IAM SAML page) and Okta's trust policy
+        # example. GovCloud ACS: AWS GovCloud IAM page. Audience: observed in the
+        # sign-ins of GlobalTechRange#1663 on 2026-12-06 and in the Okta lab
+        # cases of GlobalTechRange#1914 on 2026-12-11; no commercial document
+        # gives it, and AWS documents only the GovCloud audience below.
         evidence_references=(
             "https://help.okta.com/en-us/content/topics/deploymentguides/aws/aws-configure-aws-app.htm",
             "https://saml-doc.okta.com/SAML_Docs/How-to-Configure-SAML-2.0-for-Amazon-Web-Service.html",
+            "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_saml_assertions.html",
+            "https://docs.aws.amazon.com/govcloud-us/latest/UserGuide/govcloud-iam.html",
             "docs/saml-oin-route-evidence.md#aws-account-federation-route",
         ),
         evidence_reviewed_at="2026-12-11",
