@@ -24,16 +24,26 @@ class RouteVariable:
 
 @dataclass(frozen=True)
 class RouteCondition:
-    """A `settings.app` value that must hold for a profile to apply.
+    """A `settings.app` value that must hold for a route to apply.
 
     `equals=None` requires the field to be present and null or blank. Like the
     Miro default, an omitted field does not prove the default was selected.
+    `not_blank=True` requires a present, non-blank value and takes no `equals`.
     """
 
     app_field: str
-    equals: str | None
+    equals: str | None = None
+    not_blank: bool = False
+
+    def __post_init__(self) -> None:
+        if self.not_blank and self.equals is not None:
+            raise ValueError(
+                f"route condition on {self.app_field} sets equals and not_blank"
+            )
 
     def holds(self, app_settings: Mapping[str, Any]) -> bool:
+        if self.not_blank:
+            return present_string(app_settings.get(self.app_field)) is not None
         if self.equals is None:
             return (
                 self.app_field in app_settings
@@ -53,6 +63,13 @@ class RouteTemplate:
     index: int | None = 0
     binding: str | None = None
     is_default: bool | None = True
+    # Per-route provenance. Set it when one profile holds routes whose evidence
+    # differs; otherwise the profile value applies.
+    route_source: str | None = None
+    extraction_mode: str | None = None
+    # The route applies only when every condition holds. A route whose
+    # conditions do not hold adds no evidence and no diagnostic.
+    conditions: tuple[RouteCondition, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -66,7 +83,6 @@ class RouteProfile:
     extraction_mode: str
     evidence_references: tuple[str, ...]
     evidence_reviewed_at: str
-    conditions: tuple[RouteCondition, ...] = ()
 
     @property
     def app_fields(self) -> tuple[str, ...]:
@@ -74,7 +90,11 @@ class RouteProfile:
             dict.fromkeys(
                 (
                     *(variable.app_field for variable in self.variables),
-                    *(condition.app_field for condition in self.conditions),
+                    *(
+                        condition.app_field
+                        for route in self.routes
+                        for condition in route.conditions
+                    ),
                 )
             )
         )
@@ -144,14 +164,30 @@ class RouteProfile:
             raise ValueError(f"OIN profile {self.profile_id} has unused variables")
 
     def resolve(self, app_settings: Mapping[str, Any]) -> OinRouteResolution:
-        # A variant the profile does not cover gets no route and no diagnostic,
-        # so the caller reports its usual missing-evidence result.
-        if not all(condition.holds(app_settings) for condition in self.conditions):
+        # A route whose conditions do not hold is not evidence for this
+        # application. When none holds, the caller reports its usual
+        # missing-evidence result, with no diagnostic from this profile.
+        applicable = [
+            route
+            for route in self.routes
+            if all(condition.holds(app_settings) for condition in route.conditions)
+        ]
+        if not applicable:
             return OinRouteResolution()
+
+        # Validate only the variables that an applicable route uses, so an
+        # inapplicable route cannot fail on a value it never reads.
+        needed = {
+            name
+            for route in applicable
+            for name in (*route.acs_variables, *route.sp_entity_variables)
+        }
         values: dict[str, str] = {}
         diagnostics: list[str] = []
         variables_by_name = {variable.name: variable for variable in self.variables}
         for variable in self.variables:
+            if variable.name not in needed:
+                continue
             value = variable.validator(app_settings.get(variable.app_field))
             if value is None:
                 diagnostics.append(variable.diagnostic)
@@ -168,8 +204,8 @@ class RouteProfile:
                 binding=route.binding,
                 is_default=route.is_default,
                 target_product_family=self.target_product_family,
-                route_source=self.route_source,
-                extraction_mode=self.extraction_mode,
+                route_source=route.route_source or self.route_source,
+                extraction_mode=route.extraction_mode or self.extraction_mode,
                 acs_source_field="+".join(
                     variables_by_name[name].source_field for name in route.acs_variables
                 )
@@ -184,6 +220,6 @@ class RouteProfile:
                     or ""
                 ),
             )
-            for route in self.routes
+            for route in applicable
         ]
         return route_resolution(routes=routes)

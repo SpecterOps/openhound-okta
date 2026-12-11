@@ -553,6 +553,21 @@
     {
       "end": {
         "match_by": "id",
+        "value": "0OA-AWS-GOVCLOUD-OVERRIDE"
+      },
+      "kind": "Okta_Contains",
+      "properties": {
+        "composed": false,
+        "traversable": true
+      },
+      "start": {
+        "match_by": "id",
+        "value": "00O-PREVIEW1"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
         "value": "0OA-AWS-OVERRIDE"
       },
       "kind": "Okta_Contains",
@@ -1111,6 +1126,27 @@
     {
       "end": {
         "match_by": "id",
+        "value": "1c973036-f6b1-5442-b6f6-740b5c12dddd"
+      },
+      "kind": "SAML_IssuesAs",
+      "properties": {
+        "composed": false,
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "683f2863-598e-5e9d-a179-5044f6b8eb21"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
         "value": "244f829e-80a4-51c5-b9de-1853791f7871"
       },
       "kind": "SAML_HasAccountResolutionRule",
@@ -1169,6 +1205,30 @@
       "start": {
         "match_by": "id",
         "value": "6eeec31e-0fce-51d5-a9f8-e140ef3b35ab"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "292d0f3e-fb24-5c06-93eb-24ff9b7b0ded"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "index": 0,
+        "is_default": true,
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "route_source": "observed_okta_trace_aws_govcloud_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "ba134a54-0518-5892-a024-57a3973bfa6c"
       }
     },
     {
@@ -1555,6 +1615,27 @@
     {
       "end": {
         "match_by": "id",
+        "value": "47c958a4-cfc1-5c37-b9d0-a5470768599c"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "683f2863-598e-5e9d-a179-5044f6b8eb21"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
         "value": "47df89ae-7fc6-5b00-a89d-d4b45189f9c8"
       },
       "kind": "SAML_IssuesAssertionsTo",
@@ -1616,6 +1697,27 @@
       "start": {
         "match_by": "id",
         "value": "820f354e-f9a7-56ee-942c-30e8619b9d83"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "683f2863-598e-5e9d-a179-5044f6b8eb21"
+      },
+      "kind": "SAML_Implements",
+      "properties": {
+        "composed": false,
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "0OA-AWS-GOVCLOUD-OVERRIDE"
       }
     },
     {
@@ -2443,6 +2545,30 @@
     {
       "end": {
         "match_by": "id",
+        "value": "cc07630a-5f41-5841-950f-3e41ce824db9"
+      },
+      "kind": "SAML_IssuesAssertionsTo",
+      "properties": {
+        "composed": false,
+        "index": 0,
+        "is_default": true,
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "route_source": "settings.app+observed_okta_trace_aws_route",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "d26eb525-ff83-5d4a-a3ae-a7da7158b309"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
         "value": "ce8586d5-7d33-502f-b9a8-0c63a3e59573"
       },
       "kind": "SAML_HasClaimMapping",
@@ -2662,6 +2788,27 @@
       "start": {
         "match_by": "id",
         "value": "0OA-SLACK"
+      }
+    },
+    {
+      "end": {
+        "match_by": "id",
+        "value": "e83b3d47-38d8-53c3-94c6-3472f1507a04"
+      },
+      "kind": "SAML_HasClaimMapping",
+      "properties": {
+        "composed": false,
+        "producer_environmentid": "00O-PREVIEW1",
+        "producer_extension": "openhound-okta",
+        "relationship_context_version": "saml-relationship-context-v0.5.0",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "source_technology": "okta",
+        "target_technology": "okta",
+        "traversable": false
+      },
+      "start": {
+        "match_by": "id",
+        "value": "683f2863-598e-5e9d-a179-5044f6b8eb21"
       }
     },
     {
@@ -3346,7 +3493,7 @@
       ],
       "properties": {
         "app_type": "amazon_aws",
-        "aws_environment_type": "aws.amazon.us-gov",
+        "aws_environment_type": "amazonaws-us-gov",
         "created": "2026-01-01T00:00:00+00:00",
         "displayname": "AWS Account Federation (GovCloud)",
         "environmentid": "00O-PREVIEW1",
@@ -3357,6 +3504,36 @@
         "name": "AWS ACCOUNT FEDERATION (GOVCLOUD)",
         "okta_domain": "preview1.baseline.example.test",
         "orn": "orn:okta:application:0oa-aws-govcloud",
+        "saml_route_setting_fields": [
+          "aws_environment_type",
+          "override_acs_url"
+        ],
+        "sign_on_mode": "SAML_2_0",
+        "status": "ACTIVE",
+        "tenant": "00o-preview1",
+        "tenant_domain": "preview1.baseline.example.test"
+      }
+    },
+    {
+      "id": "0OA-AWS-GOVCLOUD-OVERRIDE",
+      "kinds": [
+        "Okta_Application",
+        "Okta"
+      ],
+      "properties": {
+        "app_type": "amazon_aws",
+        "aws_environment_type": "amazonaws-us-gov",
+        "created": "2026-01-01T00:00:00+00:00",
+        "displayname": "AWS Account Federation (GovCloud, ACS override)",
+        "environmentid": "00O-PREVIEW1",
+        "features": [],
+        "has_role_assignments": false,
+        "id": "0oa-aws-govcloud-override",
+        "label": "AWS Account Federation (GovCloud, ACS override)",
+        "name": "AWS ACCOUNT FEDERATION (GOVCLOUD, ACS OVERRIDE)",
+        "okta_domain": "preview1.baseline.example.test",
+        "orn": "orn:okta:application:0oa-aws-govcloud-override",
+        "override_acs_url": "https://acs.example.test/saml",
         "saml_route_setting_fields": [
           "aws_environment_type",
           "override_acs_url"
@@ -3932,6 +4109,20 @@
       }
     },
     {
+      "id": "1c973036-f6b1-5442-b6f6-740b5c12dddd",
+      "kinds": [
+        "SAML_Issuer",
+        "SAML"
+      ],
+      "properties": {
+        "displayname": "urn:example:okta:aws-govcloud-override",
+        "entity_id": "urn:example:okta:aws-govcloud-override",
+        "environmentid": "00O-PREVIEW1",
+        "name": "urn:example:okta:aws-govcloud-override",
+        "schema_contract_version": "opengraph-saml-v0.3.0"
+      }
+    },
+    {
       "id": "244f829e-80a4-51c5-b9de-1853791f7871",
       "kinds": [
         "SAML_AccountResolutionRule",
@@ -3974,6 +4165,21 @@
         "environmentid": "00O-PREVIEW2",
         "name": "urn:example:okta:org2org",
         "schema_contract_version": "opengraph-saml-v0.3.0"
+      }
+    },
+    {
+      "id": "292d0f3e-fb24-5c06-93eb-24ff9b7b0ded",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_url": "https://signin.amazonaws-us-gov.com/saml",
+        "displayname": "https://signin.amazonaws-us-gov.com/saml (urn:amazon:webservices)",
+        "environmentid": "00O-PREVIEW1",
+        "name": "https://signin.amazonaws-us-gov.com/saml (urn:amazon:webservices)",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "sp_entity_id": "urn:amazon:webservices"
       }
     },
     {
@@ -4223,6 +4429,27 @@
       }
     },
     {
+      "id": "47c958a4-cfc1-5c37-b9d0-a5470768599c",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "claim_type": "attribute",
+        "displayname": "https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "environmentid": "00O-PREVIEW1",
+        "name": "https://aws.amazon.com/SAML/Attributes/RoleSessionName",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified",
+        "name_format_was_omitted": true,
+        "native_object_id": "okta:saml:claim-mapping:0oa-aws-govcloud-override:1",
+        "okta_mapping_origin": "aws_account_federation_role_session_name",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "summary": "https://aws.amazon.com/SAML/Attributes/RoleSessionName claim of AWS Account Federation (GovCloud, ACS override)",
+        "technology": "okta"
+      }
+    },
+    {
       "id": "47df89ae-7fc6-5b00-a89d-d4b45189f9c8",
       "kinds": [
         "SAML_AssertionConsumerService",
@@ -4270,6 +4497,30 @@
         "environmentid": "00O-PREVIEW1",
         "name": "urn:example:okta:aws-catalog",
         "schema_contract_version": "opengraph-saml-v0.3.0"
+      }
+    },
+    {
+      "id": "683f2863-598e-5e9d-a179-5044f6b8eb21",
+      "kinds": [
+        "SAML_FederationProvider",
+        "SAML"
+      ],
+      "properties": {
+        "displayname": "AWS Account Federation (GovCloud, ACS override)",
+        "enabled": true,
+        "entity_id": "urn:example:okta:aws-govcloud-override",
+        "environmentid": "00O-PREVIEW1",
+        "name": "AWS Account Federation (GovCloud, ACS override)",
+        "native_kind": "Okta_Application",
+        "native_object_id": "0oa-aws-govcloud-override",
+        "native_object_name": "AWS Account Federation (GovCloud, ACS override)",
+        "okta_app_name": "amazon_aws",
+        "okta_app_status": "ACTIVE",
+        "omitted_facts": [
+          "okta_route_omitted_missing_evidence"
+        ],
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "technology": "okta"
       }
     },
     {
@@ -4743,9 +4994,6 @@
         "native_object_name": "AWS Account Federation (GovCloud)",
         "okta_app_name": "amazon_aws",
         "okta_app_status": "ACTIVE",
-        "omitted_facts": [
-          "okta_route_omitted_missing_evidence"
-        ],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4769,6 +5017,21 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "summary": "https://aws.amazon.com/SAML/Attributes/Role claim of AWS Account Federation",
         "technology": "okta"
+      }
+    },
+    {
+      "id": "cc07630a-5f41-5841-950f-3e41ce824db9",
+      "kinds": [
+        "SAML_AssertionConsumerService",
+        "SAML"
+      ],
+      "properties": {
+        "acs_url": "https://acs.example.test/saml",
+        "displayname": "https://acs.example.test/saml (urn:amazon:webservices)",
+        "environmentid": "00O-PREVIEW1",
+        "name": "https://acs.example.test/saml (urn:amazon:webservices)",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "sp_entity_id": "urn:amazon:webservices"
       }
     },
     {
@@ -4825,9 +5088,6 @@
         "native_object_name": "AWS Account Federation (ACS override)",
         "okta_app_name": "amazon_aws",
         "okta_app_status": "ACTIVE",
-        "omitted_facts": [
-          "okta_route_omitted_missing_evidence"
-        ],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4938,6 +5198,27 @@
         "okta_app_name": "slack",
         "okta_app_status": "ACTIVE",
         "schema_contract_version": "opengraph-saml-v0.3.0",
+        "technology": "okta"
+      }
+    },
+    {
+      "id": "e83b3d47-38d8-53c3-94c6-3472f1507a04",
+      "kinds": [
+        "SAML_ClaimMapping",
+        "SAML"
+      ],
+      "properties": {
+        "claim_name": "https://aws.amazon.com/SAML/Attributes/Role",
+        "claim_type": "attribute",
+        "displayname": "https://aws.amazon.com/SAML/Attributes/Role",
+        "environmentid": "00O-PREVIEW1",
+        "name": "https://aws.amazon.com/SAML/Attributes/Role",
+        "name_format": "urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified",
+        "name_format_was_omitted": true,
+        "native_object_id": "okta:saml:claim-mapping:0oa-aws-govcloud-override:0",
+        "okta_mapping_origin": "aws_account_federation_role",
+        "schema_contract_version": "opengraph-saml-v0.3.0",
+        "summary": "https://aws.amazon.com/SAML/Attributes/Role claim of AWS Account Federation (GovCloud, ACS override)",
         "technology": "okta"
       }
     },

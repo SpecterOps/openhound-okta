@@ -23,7 +23,7 @@ converter's run timestamp, `last_seen`.
 | AWS Account Federation | The group mapping gives a proven `Role` pair. The `RoleSessionName` claim has the reason `role_session_name_source_unproven`. |
 | Inbound SAML identity provider | The second tenant has one directly linked account, one account with login evidence for the rule, a trusted issuer, and an assertion consumer service. |
 | Group eligibility | Expanded mode has the v0.3 user edges. Shadow mode adds four v0.4 group operands and keeps the v0.3 edges. A suspended user stays in the group but has no user eligibility edge. Another member has no collected application assignment. |
-| App catalog routes | Asana, both GitHub routes, GlobalProtect, Jamf Pro, both Miro routes, Okta Org2Org, Slack, and Zoom. The fixture also covers explicit settings and inbound metadata. |
+| App catalog routes | Asana, both GitHub routes, GlobalProtect, Jamf Pro, both Miro routes, Okta Org2Org, Slack, and Zoom. AWS Account Federation has the commercial, ACS override, and GovCloud routes, and a GovCloud application with an override that gets no route. The fixture also covers explicit settings and inbound metadata. |
 
 The current collector reads user-to-group memberships. It emits no nested
 group links or explicit exclusions for individual users. The shadow group
