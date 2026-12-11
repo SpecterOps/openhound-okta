@@ -1,6 +1,6 @@
 from openhound_okta.app_names import AppName
 
-from .declarative import RouteProfile, RouteTemplate, RouteVariable
+from .declarative import RouteCondition, RouteProfile, RouteTemplate, RouteVariable
 from .validators import (
     github_slug,
     host_label,
@@ -35,6 +35,38 @@ OIN_ROUTE_PROFILES = (
             "docs/saml-oin-route-evidence.md#asana-default-promotion",
         ),
         evidence_reviewed_at="2026-08-15",
+    ),
+    RouteProfile(
+        profile_id="aws_account_federation_commercial",
+        app_keys=(AppName.AWS_ACCOUNT_FEDERATION,),
+        variables=(),
+        # Okta returns no ACS or audience for this application. Only the
+        # commercial environment type without an ACS override has evidence.
+        conditions=(
+            RouteCondition(app_field="awsEnvironmentType", equals="aws.amazon"),
+            RouteCondition(app_field="overrideAcsURL", equals=None),
+        ),
+        routes=(
+            RouteTemplate(
+                acs="https://signin.aws.amazon.com/saml",
+                sp_entity="urn:amazon:webservices",
+                acs_variables=(),
+                sp_entity_variables=(),
+                acs_static_source="documented_static_aws_commercial_acs",
+                sp_entity_static_source="observed_static_aws_commercial_audience",
+            ),
+        ),
+        target_product_family="aws",
+        route_source="documented_aws_commercial_default_route",
+        extraction_mode="allowlisted_static_default_route",
+        # ACS: Okta's trust policy example (SAML:aud). Audience: observed in
+        # the sign-ins of GlobalTechRange#1663 on 2026-12-06; no document gives it.
+        evidence_references=(
+            "https://help.okta.com/en-us/content/topics/deploymentguides/aws/aws-configure-aws-app.htm",
+            "https://saml-doc.okta.com/SAML_Docs/How-to-Configure-SAML-2.0-for-Amazon-Web-Service.html",
+            "docs/saml-oin-route-evidence.md#aws-account-federation-commercial-route",
+        ),
+        evidence_reviewed_at="2026-12-11",
     ),
     RouteProfile(
         profile_id="okta_org2org",
