@@ -288,6 +288,88 @@ def test_asana_provider_uses_observed_default_route():
     assert route.sp_entity_source_field == "observed_static_asana_audience"
 
 
+@pytest.mark.parametrize("override_acs_url", [None, "", " "])
+def test_aws_commercial_route_applies_without_override(override_acs_url):
+    resolution = resolve_oin_routes(
+        "amazon_aws",
+        {"awsEnvironmentType": "aws.amazon", "overrideAcsURL": override_acs_url},
+    )
+
+    [route] = resolution.routes
+    assert resolution.diagnostics == ()
+    assert route.acs_url == "https://signin.aws.amazon.com/saml"
+    assert route.sp_entity_id == "urn:amazon:webservices"
+    assert route.route_source == "documented_aws_commercial_default_route"
+
+
+def test_aws_commercial_override_becomes_the_acs_url():
+    resolution = resolve_oin_routes(
+        "amazon_aws",
+        {
+            "awsEnvironmentType": "aws.amazon",
+            "overrideAcsURL": "https://acs.test/saml",
+        },
+    )
+
+    [route] = resolution.routes
+    assert resolution.diagnostics == ()
+    assert route.acs_url == "https://acs.test/saml"
+    assert route.sp_entity_id == "urn:amazon:webservices"
+    assert route.acs_source_field == "settings.app.overrideAcsURL"
+    assert route.route_source == "settings.app+observed_okta_trace_aws_route"
+
+
+@pytest.mark.parametrize(
+    "override_acs_url",
+    ["http://acs.test/saml", "https://acs.test/saml?x=1", " https://acs.test/saml", 42],
+)
+def test_aws_commercial_malformed_override_gives_a_diagnostic_and_no_route(
+    override_acs_url,
+):
+    resolution = resolve_oin_routes(
+        "amazon_aws",
+        {"awsEnvironmentType": "aws.amazon", "overrideAcsURL": override_acs_url},
+    )
+
+    assert resolution.routes == ()
+    assert resolution.diagnostics == (
+        "missing_or_malformed_settings.app.overrideAcsURL",
+    )
+
+
+def test_aws_govcloud_route_is_marked_as_an_observed_trace():
+    resolution = resolve_oin_routes(
+        "amazon_aws",
+        {"awsEnvironmentType": "amazonaws-us-gov", "overrideAcsURL": None},
+    )
+
+    [route] = resolution.routes
+    assert resolution.diagnostics == ()
+    assert route.acs_url == "https://signin.amazonaws-us-gov.com/saml"
+    assert route.sp_entity_id == "urn:amazon:webservices"
+    assert route.acs_source_field == "documented_static_aws_govcloud_acs"
+    assert route.route_source == "observed_okta_trace_aws_govcloud_route"
+
+
+@pytest.mark.parametrize(
+    "app_settings",
+    [
+        {
+            "awsEnvironmentType": "amazonaws-us-gov",
+            "overrideAcsURL": "https://acs.test/saml",
+        },
+        {"awsEnvironmentType": "amazonaws-us-gov", "overrideAcsURL": "not a url"},
+        {"awsEnvironmentType": "aws.amazon.us-gov", "overrideAcsURL": None},
+        {"awsEnvironmentType": "aws.amazon.cn", "overrideAcsURL": None},
+        {"awsEnvironmentType": "aws.amazon"},
+        {"awsEnvironmentType": "amazonaws-us-gov"},
+        {"overrideAcsURL": None},
+    ],
+)
+def test_aws_account_federation_has_no_route_for_unlisted_variants(app_settings):
+    assert resolve_oin_routes("amazon_aws", app_settings) == OinRouteResolution()
+
+
 def test_miro_provider_preserves_complete_miro_custom_route():
     resolution = resolve_oin_routes(
         "realtime_board",

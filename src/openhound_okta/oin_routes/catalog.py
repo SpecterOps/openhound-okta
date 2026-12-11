@@ -1,11 +1,12 @@
 from openhound_okta.app_names import AppName
 
-from .declarative import RouteProfile, RouteTemplate, RouteVariable
+from .declarative import RouteCondition, RouteProfile, RouteTemplate, RouteVariable
 from .validators import (
     github_slug,
     host_label,
     host_scope,
     https_origin,
+    https_url,
     present_string,
     slack_domain,
 )
@@ -35,6 +36,87 @@ OIN_ROUTE_PROFILES = (
             "docs/saml-oin-route-evidence.md#asana-default-promotion",
         ),
         evidence_reviewed_at="2026-08-15",
+    ),
+    RouteProfile(
+        profile_id="aws_account_federation",
+        app_keys=(AppName.AWS_ACCOUNT_FEDERATION,),
+        # Okta returns no ACS or audience for this application. Each route
+        # below has its own environment condition, so a variant that is not
+        # listed gets no route.
+        variables=(
+            RouteVariable(
+                name="override_acs_url",
+                app_field="overrideAcsURL",
+                # Same validator as the Miro custom ACS: one clean HTTPS URL.
+                validator=https_url,
+                diagnostic="missing_or_malformed_settings.app.overrideAcsURL",
+            ),
+        ),
+        routes=(
+            RouteTemplate(
+                acs="https://signin.aws.amazon.com/saml",
+                sp_entity="urn:amazon:webservices",
+                acs_variables=(),
+                sp_entity_variables=(),
+                acs_static_source="documented_static_aws_commercial_acs",
+                sp_entity_static_source="observed_static_aws_commercial_audience",
+                conditions=(
+                    RouteCondition(app_field="awsEnvironmentType", equals="aws.amazon"),
+                    RouteCondition(app_field="overrideAcsURL", equals=None),
+                ),
+            ),
+            RouteTemplate(
+                acs="{override_acs_url}",
+                sp_entity="urn:amazon:webservices",
+                acs_variables=("override_acs_url",),
+                sp_entity_variables=(),
+                sp_entity_static_source="observed_static_aws_audience",
+                # The ACS value is the application setting. Okta sent it as
+                # Destination and Recipient, and the audience was observed.
+                route_source="settings.app+observed_okta_trace_aws_route",
+                extraction_mode="allowlisted_deterministic_route",
+                conditions=(
+                    RouteCondition(app_field="awsEnvironmentType", equals="aws.amazon"),
+                    RouteCondition(app_field="overrideAcsURL", not_blank=True),
+                ),
+            ),
+            RouteTemplate(
+                acs="https://signin.amazonaws-us-gov.com/saml",
+                sp_entity="urn:amazon:webservices",
+                acs_variables=(),
+                sp_entity_variables=(),
+                # The ACS is documented by AWS for GovCloud. The audience is what
+                # Okta sent in a lab trace. AWS documents a different GovCloud
+                # audience (urn:amazon:webservices:govcloud), and no sign-in shows
+                # which audience AWS accepts. The route_source marks this evidence.
+                acs_static_source="documented_static_aws_govcloud_acs",
+                sp_entity_static_source="observed_static_aws_govcloud_audience",
+                route_source="observed_okta_trace_aws_govcloud_route",
+                conditions=(
+                    RouteCondition(
+                        app_field="awsEnvironmentType",
+                        equals="amazonaws-us-gov",
+                    ),
+                    RouteCondition(app_field="overrideAcsURL", equals=None),
+                ),
+            ),
+        ),
+        target_product_family="aws",
+        route_source="documented_aws_commercial_default_route",
+        extraction_mode="allowlisted_static_default_route",
+        # ACS: AWS sign-in endpoint (AWS IAM SAML page) and Okta's trust policy
+        # example. GovCloud ACS: AWS GovCloud IAM page. Audience: observed in the
+        # sign-ins of GlobalTechRange#1663 on 2026-12-06 and in the Okta lab
+        # cases of GlobalTechRange#1914 on 2026-12-11; no commercial document
+        # gives it, and AWS documents only the GovCloud audience below.
+        evidence_references=(
+            "https://help.okta.com/en-us/content/topics/deploymentguides/aws/aws-configure-aws-app.htm",
+            "https://saml-doc.okta.com/SAML_Docs/How-to-Configure-SAML-2.0-for-Amazon-Web-Service.html",
+            "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_saml_assertions.html",
+            "https://docs.aws.amazon.com/govcloud-us/latest/UserGuide/govcloud-iam.html",
+            "docs/saml-oin-route-evidence.md#aws-account-federation-route",
+        ),
+        evidence_reviewed_at="2026-12-11",
     ),
     RouteProfile(
         profile_id="okta_org2org",
