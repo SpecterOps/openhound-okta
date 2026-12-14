@@ -132,6 +132,24 @@ def test_rows_of_one_endpoint_that_disagree_leave_the_property_out(
     assert "route_properties_differ" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("label", "title"), [(" Team ", "Team"), ("   ", "custom_saml")]
+)
+def test_provider_and_claim_mapping_titles_use_one_label(
+    tmp_path: Path, label: str, title: str
+) -> None:
+    sign_on = {"subjectNameIdTemplate": "${source.login}"}
+    app = _application(label=label, settings={"app": {}, "signOn": sign_on})
+
+    nodes, _ = _convert(app, tmp_path)
+
+    names = [
+        n["properties"]["name"] for n in nodes if "SAML_ClaimMapping" in n["kinds"]
+    ]
+    assert _provider_node(nodes)["name"] == title
+    assert names == [f"{title}:NameID"]
+
+
 def test_provider_names_the_facts_that_it_omits(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
