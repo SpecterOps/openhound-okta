@@ -400,13 +400,19 @@ The work items are `SpecterOps/saml-og-research#88` and, for
   were equal to the application user name of the assignment. For group
   assignments, a saved collection of `SpecterOps/GlobalTechRange#1663` shows that
   Okta returns `credentials.userName` on all 908 group-scope `amazon_aws`
-  application user rows. The lab result does not say that a trace used a group
-  assignment, so no assertion is known to show that Okta sends the same value
-  for a group assignment. AWS accepted the sign-ins of the three range applications
-  (`SpecterOps/GlobalTechRange#1904`). Those applications have one value for
-  login, email, and application user name, so the sign-ins do not show which
-  field AWS received. AWS acceptance is shown only where the three fields are
-  equal. The collector does not check the AWS rules for a session name (2 to 64
+  application user rows. Two sign-ins of `SpecterOps/GlobalTechRange#1947`
+  (Okta Preview1, 2026-12-11) add proof with AWS. In the direct case, the
+  application user name `cgreen` was different from the login and the email.
+  Okta sent `cgreen` as `RoleSessionName` and as the NameID. AWS accepted the
+  sign-in, and the session name in the AWS role ARN was `cgreen`. In the
+  group-only case, Okta sent the application user name, and AWS accepted the
+  sign-in. In that case the login and the application user name were equal,
+  because the application user name template is `${source.login}`. Only the
+  email was different. **Gap:** no sign-in of a group-assigned user has an
+  application user name that is different from the login. The earlier sign-ins
+  of the three range applications (`SpecterOps/GlobalTechRange#1904`) had one
+  value for all three fields.
+  The collector does not check the AWS rules for a session name (2 to 64
   characters of a limited set). A value outside those rules is written as
   collected.
 
