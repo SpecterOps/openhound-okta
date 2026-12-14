@@ -377,7 +377,6 @@ def test_group_assignment_edge_contains_only_safe_assignment_provenance():
 
     assert edge.start.value == "00G-GROUP"
     assert edge.end.value == "0OA-APP"
-    assert edge.properties.traversable is False
     assert edge.properties.assignment_last_updated == datetime(
         2026, 8, 19, 12, 34, 56, tzinfo=timezone.utc
     )

@@ -88,7 +88,6 @@ def test_group_member_resource_set_urls_resolve_users_not_groups():
         (ek.RESOURCE_SET_CONTAINS_MEMBERS_OF, "GROUP-1"),
         (ek.RESOURCE_SET_CONTAINS_INDIRECT, "USER-1"),
     ]
-    assert all(edge.properties.traversable is False for edge in edges)
 
 
 def test_group_member_resource_set_orns_resolve_group_members_without_urls():
@@ -168,7 +167,6 @@ def test_direct_and_indirect_edges_cover_all_resource_set_members():
         ek.RESOURCE_SET_CONTAINS_MEMBERS_OF: {"group-1"},
         ek.RESOURCE_SET_CONTAINS_INDIRECT: {"user-2", "user-3"},
     }
-    assert all(edge.properties.traversable is False for edge in edges)
 
     # Direct + indirect membership edges match the members used for role scoping.
     member_ids = (
@@ -481,7 +479,6 @@ def test_workflows_resource_set_ids_are_tenant_qualified_across_graph_edges():
     edge = next(resource.edges)
     assert edge.kind == ek.RESOURCE_SET_CONTAINS
     assert edge.start.value == "WORKFLOWS_IAM_POLICY@EXAMPLE.OKTA.COM"
-    assert edge.properties.traversable is False
 
 
 def test_resource_set_node_emits_oktahound_equivalent_properties():

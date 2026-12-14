@@ -13,12 +13,16 @@ dependencies = [
     "cryptography>=46.0.5",
     "defusedxml>=0.7.1",
     "joserfc>=1.6.3",
-    "openhound>=0.4.0",
+    "openhound>=0.6.1",
 ]
 
 [build-system]
 requires = ['hatchling', 'hatch-vcs']
 build-backend = 'hatchling.build'
+
+[tool.uv]
+# Exclude orjson, the additional "orjson" dependency of meteorjson adds import compatability
+exclude-dependencies = ["orjson"]
 
 [tool.hatch.version]
 source = "vcs"
@@ -31,7 +35,7 @@ local_scheme = "no-local-version"
 
 [dependency-groups]
 container = [
-    "openhound>=0.4.0",
+    "openhound>=0.6.1",
 ]
 dev = [
     "pre-commit>=4.5.1",

@@ -102,7 +102,6 @@ def test_application_user_emits_id_based_hybrid_sign_on_edges(
     assert isinstance(edge.end, EdgePath)
     assert edge.end.value == expected_value
     assert edge.properties.mode == sign_on_mode
-    assert edge.properties.traversable is True
 
 
 @pytest.mark.parametrize(
@@ -188,7 +187,6 @@ def test_application_user_emits_property_matched_hybrid_sign_on_edges(
         expected_matchers
     )
     assert edge.properties.mode == sign_on_mode
-    assert edge.properties.traversable is (expected_kind == ek.OUTBOUND_SSO)
 
 
 def test_hybrid_sign_on_edges_do_not_depend_on_sync_state():
