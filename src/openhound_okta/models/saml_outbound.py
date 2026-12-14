@@ -131,6 +131,15 @@ def log_warning(warning: BuildWarning) -> None:
         log_build_warning(logger, warning)
 
 
+def provider_title(app_label: str | None, app_name: str) -> str:
+    """Return the text that names a provider: the label, or the name if it is blank.
+
+    The provider node and the titles of its claim mappings use this one value,
+    so they agree for a label with outer spaces or with spaces only.
+    """
+    return (app_label or "").strip() or app_name.strip()
+
+
 class ProviderFacts:
     """The provider, issuer, and route facts that the collected rows prove."""
 
@@ -159,7 +168,7 @@ class ProviderFacts:
             native_key=row.app_id,
             native_kind=nk.APPLICATION,
             native_object_id=row.app_id,
-            name=row.app_label or row.app_name,
+            name=provider_title(row.app_label, row.app_name),
             enabled=row.enabled,
             entity_id=self.issuer.entity_id if self.issuer else None,
             omitted_facts=self.omitted,
@@ -503,6 +512,8 @@ class SamlClaimMapping(SamlAsset):
             ),
             source_field=self.source_property,
             summary=f"{self.claim_name} claim of {self.app_label}",
+            # Same text as the provider node name, so the title names that provider.
+            provider_label=provider_title(self.app_label, self.app_name),
             projection=projection,
             extras={
                 "okta_expression": self.expression,

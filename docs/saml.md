@@ -227,6 +227,15 @@ user assignment, `group_assignment` for a group assignment) and the extra
 `okta_mapping_origin`. The provider node has `okta_app_name` and
 `okta_app_status`.
 
+The title of a claim mapping node is in `name` and `displayname`. The title is
+the provider label, a colon, and the claim name, for example
+`AWS Role string:NameID`. The provider label is the application label without
+its outer spaces. If the label is blank or has spaces only, it is the
+application name. The provider node has the same text in its `name`. The
+`claim_name` property keeps the claim name alone, and the node ID does not use
+the title. The next collection changes the title of each claim mapping node
+that is already in the graph.
+
 ## v0.4 shadow SAML output
 
 The setting `saml_group_eligibility_mode` is `expanded` by default. The shadow
