@@ -1,4 +1,5 @@
 from collections.abc import Callable
+import logging
 from dataclasses import dataclass, replace
 from functools import cache, partial
 import hashlib
@@ -9,6 +10,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
 from openhound_saml_producer.account_resolution import render_rule
+from openhound_saml_producer import log_omitted_fact
 from openhound_saml_producer.contract import ConditionTemplate
 from openhound_saml_producer.facts import (
     AccountResolutionCondition,
@@ -29,6 +31,7 @@ from openhound_okta.saml_aws_account_federation import (
     IncompleteReason,
     UNREADABLE_GROUPS,
     RoleValue,
+    role_session_name,
     role_value,
 )
 from openhound_okta.saml_group_expression import (
@@ -39,6 +42,8 @@ from openhound_okta.saml_group_expression import (
 )
 from openhound_okta.utils.entra_tenant import EntraTenantIdResolver
 
+
+logger = logging.getLogger(__name__)
 
 SAML_CONTRACT_VERSION = "opengraph-saml-v0.3.0"
 ACCOUNT_RESOLUTION_PROFILE = "saml_account_resolution_v1"
@@ -739,12 +744,16 @@ def saml_application_assertion_evidence(
     native_role = cache(
         partial(_aws_role_value, application_user, aws_sources),
     )
+    native_session_name = partial(_aws_role_session_name, application_user)
     for mapping in mappings:
         origin = _mapping_get(mapping, "mapping_origin")
         if origin in {ROLE_ORIGIN, ROLE_SESSION_NAME_ORIGIN}:
             if mapping_id := _clean(_mapping_get(mapping, "id")):
                 evidence["claim_values"].append(
-                    _aws_claim_value(mapping_id, origin, native_role)
+                    _aws_claim_value(
+                        mapping_id,
+                        native_role if origin == ROLE_ORIGIN else native_session_name,
+                    )
                 )
             continue
         if (
@@ -890,7 +899,8 @@ def saml_application_assertion_evidence(
         if claim_name == ROLE_ATTRIBUTE:
             _mark_role_source_conflict(claim_value, native_role())
         elif claim_name == ROLE_SESSION_NAME_ATTRIBUTE:
-            # Item 6: Okta does not document the source for this application.
+            # Item 6: Okta does not say if this statement or the application
+            # user name wins.
             claim_value["incomplete"] = True
             claim_value["incomplete_reason"] = (
                 IncompleteReason.ROLE_SESSION_NAME_SOURCE_UNPROVEN.value
@@ -928,24 +938,32 @@ def _aws_role_value(
     )
 
 
+def _aws_role_session_name(application_user: Any) -> RoleValue:
+    """Native `RoleSessionName` value of an AWS Account Federation assignment."""
+
+    credentials = getattr(application_user, "credentials", None)
+    value = role_session_name(getattr(credentials, "username", None))
+    if value.reason:
+        log_omitted_fact(
+            logger,
+            reason=value.reason.value,
+            object_kind=nk.USER,
+            object_id=application_user.id,
+        )
+    return value
+
+
 def _aws_claim_value(
-    mapping_id: str, origin: str, native_role: Callable[[], RoleValue]
+    mapping_id: str, native: Callable[[], RoleValue]
 ) -> dict[str, Any]:
     """Claim value for a mapping that the producer adds for the AWS application."""
 
-    if origin == ROLE_SESSION_NAME_ORIGIN:
-        # The source of this value is not documented (record, item 6).
-        values: tuple[str, ...] = ()
-        reason: IncompleteReason | None = (
-            IncompleteReason.ROLE_SESSION_NAME_SOURCE_UNPROVEN
-        )
-    else:
-        native = native_role()
-        values, reason = native.match_values, native.reason
+    value = native()
+    reason = value.reason
     return {
         "mapping_id": mapping_id,
-        "match_values": list(values),
-        "canonical_match_values": list(values),
+        "match_values": list(value.match_values),
+        "canonical_match_values": list(value.match_values),
         "unsafe_match_values": [],
         "incomplete": reason is not None,
         "incomplete_reason": reason.value if reason else None,
