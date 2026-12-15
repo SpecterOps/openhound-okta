@@ -340,7 +340,7 @@ def test_okta_org2org_and_one_password_helpers_match_oktahound():
 
 
 def test_hybrid_auth_edge_properties_preserve_mode():
-    properties = HybridAuthEdgeProperties(traversable=True, mode="SAML_2_0")
+    properties = HybridAuthEdgeProperties(mode="SAML_2_0")
 
     assert properties.mode == "SAML_2_0"
 

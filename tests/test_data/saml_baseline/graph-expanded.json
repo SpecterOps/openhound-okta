@@ -15,8 +15,7 @@
       "kind": "Okta_OutboundOrgSSO",
       "properties": {
         "composed": false,
-        "mode": "SAML_2_0",
-        "traversable": true
+        "mode": "SAML_2_0"
       },
       "start": {
         "match_by": "id",
@@ -30,8 +29,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -45,8 +43,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -60,8 +57,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -75,8 +71,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -90,8 +85,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -105,8 +99,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -120,8 +113,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -135,8 +127,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -150,8 +141,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -165,8 +155,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -180,8 +169,7 @@
       },
       "kind": "Okta_MemberOf",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -195,8 +183,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -210,8 +197,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -225,8 +211,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -240,8 +225,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -255,8 +239,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -270,8 +253,7 @@
       },
       "kind": "Okta_IdentityProviderFor",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -286,8 +268,7 @@
       "kind": "Okta_OutboundSSO",
       "properties": {
         "composed": false,
-        "mode": "OPENID_CONNECT",
-        "traversable": true
+        "mode": "OPENID_CONNECT"
       },
       "start": {
         "match_by": "id",
@@ -302,8 +283,7 @@
       "kind": "Okta_OutboundSSO",
       "properties": {
         "composed": false,
-        "mode": "SAML_2_0",
-        "traversable": true
+        "mode": "SAML_2_0"
       },
       "start": {
         "match_by": "id",
@@ -317,8 +297,7 @@
       },
       "kind": "Okta_UserSync",
       "properties": {
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -332,8 +311,7 @@
       },
       "kind": "Okta_UserSync",
       "properties": {
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -371,7 +349,6 @@
         "source_field": "idpuser.email",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "upn_match_values": []
       },
       "start": {
@@ -386,8 +363,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -419,7 +395,6 @@
         "source_field": "profile.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "upn_match_values": []
       },
       "start": {
@@ -440,8 +415,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -469,7 +443,6 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -484,8 +457,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -501,8 +473,7 @@
       "properties": {
         "assignment_priority": 0,
         "assignment_profile_fields": [],
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -516,8 +487,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -531,8 +501,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -546,8 +515,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -561,8 +529,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -576,8 +543,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -591,8 +557,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -606,8 +571,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -621,8 +585,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -636,8 +599,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -651,8 +613,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -666,8 +627,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -681,8 +641,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -696,8 +655,7 @@
       },
       "kind": "Okta_AppAssignment",
       "properties": {
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -711,8 +669,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -726,8 +683,7 @@
       },
       "kind": "Okta_AppAssignment",
       "properties": {
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -741,8 +697,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -756,8 +711,7 @@
       },
       "kind": "Okta_AppAssignment",
       "properties": {
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -771,8 +725,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -788,8 +741,7 @@
       "properties": {
         "assignment_priority": 0,
         "assignment_profile_fields": [],
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -803,8 +755,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -820,8 +771,7 @@
       "properties": {
         "assignment_priority": 0,
         "assignment_profile_fields": [],
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -837,8 +787,7 @@
       "properties": {
         "assignment_priority": 1,
         "assignment_profile_fields": [],
-        "composed": false,
-        "traversable": false
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -852,8 +801,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -867,8 +815,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -882,8 +829,7 @@
       },
       "kind": "Okta_Contains",
       "properties": {
-        "composed": false,
-        "traversable": true
+        "composed": false
       },
       "start": {
         "match_by": "id",
@@ -903,8 +849,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -924,8 +869,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -953,7 +897,6 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -977,8 +920,7 @@
         "route_source": "settings.app+documented_zoom_single_vanity_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1000,8 +942,7 @@
         "route_source": "settings.signOn",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1021,8 +962,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1042,8 +982,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1078,7 +1017,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [],
         "upn_match_values": []
       },
@@ -1100,8 +1038,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1121,8 +1058,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1142,8 +1078,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1163,8 +1098,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1184,8 +1118,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1205,8 +1138,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1229,8 +1161,7 @@
         "route_source": "observed_okta_trace_aws_govcloud_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1250,8 +1181,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1271,8 +1201,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1295,8 +1224,7 @@
         "route_source": "settings.app+documented_jamf_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1316,8 +1244,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1337,8 +1264,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1361,8 +1287,7 @@
         "route_source": "settings.app+documented_slack_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1382,8 +1307,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1403,8 +1327,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1427,8 +1350,7 @@
         "route_source": "settings.app+documented_globalprotect_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1451,8 +1373,7 @@
         "route_source": "settings.app",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1487,7 +1408,6 @@
         "source_field": "user.email",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [],
         "upn_match_values": []
       },
@@ -1509,8 +1429,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1530,8 +1449,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1561,7 +1479,6 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -1589,7 +1506,6 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [
           "arn:aws:iam::000000000000:role/Admin,arn:aws:iam::000000000000:saml-provider/Example"
         ]
@@ -1612,8 +1528,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1633,8 +1548,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1657,8 +1571,7 @@
         "route_source": "documented_miro_default_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1678,8 +1591,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1699,8 +1611,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1720,8 +1631,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1741,8 +1651,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1762,8 +1671,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1792,7 +1700,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -1822,7 +1729,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -1843,8 +1749,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1864,8 +1769,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1895,7 +1799,6 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -1916,8 +1819,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1937,8 +1839,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1961,8 +1862,7 @@
         "route_source": "documented_aws_commercial_default_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -1989,7 +1889,6 @@
         "scoped_exact_match_values": [],
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [],
         "upn_match_values": []
       },
@@ -2011,8 +1910,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2032,8 +1930,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2053,8 +1950,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2081,8 +1977,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2109,8 +2004,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2130,8 +2024,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2151,8 +2044,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2172,8 +2064,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2193,8 +2084,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2217,8 +2107,7 @@
         "route_source": "settings.app+documented_github_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2238,8 +2127,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2259,8 +2147,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2282,8 +2169,7 @@
         "route_source": "settings.signOn",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2303,8 +2189,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2319,8 +2204,7 @@
       "kind": "Okta_OutboundOrgSSO",
       "properties": {
         "composed": false,
-        "mode": "SAML_2_0",
-        "traversable": true
+        "mode": "SAML_2_0"
       },
       "start": {
         "match_by": "id",
@@ -2340,8 +2224,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2361,8 +2244,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2385,8 +2267,7 @@
         "route_source": "documented_asana_default_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2406,8 +2287,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2427,8 +2307,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2452,8 +2331,7 @@
         "route_source": "identity_provider_metadata",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2476,8 +2354,7 @@
         "route_source": "settings.app",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2497,8 +2374,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2518,8 +2394,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2547,7 +2422,6 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -2571,8 +2445,7 @@
         "route_source": "settings.app+observed_okta_trace_aws_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2592,8 +2465,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2620,7 +2492,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [
           "partial@preview1.baseline.example.test"
         ]
@@ -2643,8 +2514,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2664,8 +2534,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2685,8 +2554,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2706,8 +2574,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2730,8 +2597,7 @@
         "route_source": "settings.app+documented_github_route",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2751,8 +2617,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2774,8 +2639,7 @@
         "route_source": "settings.signOn",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2795,8 +2659,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2816,8 +2679,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2847,7 +2709,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [
           "partial@preview1.baseline.example.test"
         ],
@@ -2871,8 +2732,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2894,8 +2754,7 @@
         "route_source": "settings.signOn",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2915,8 +2774,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2936,8 +2794,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -2972,7 +2829,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [],
         "upn_match_values": []
       },
@@ -3009,7 +2865,6 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": [],
         "upn_match_values": []
       },
@@ -3031,8 +2886,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -3052,8 +2906,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -3073,8 +2926,7 @@
         "relationship_context_version": "saml-relationship-context-v0.5.0",
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
-        "target_technology": "okta",
-        "traversable": false
+        "target_technology": "okta"
       },
       "start": {
         "match_by": "id",
@@ -3103,7 +2955,6 @@
         "source_field": "user.department",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
@@ -3133,7 +2984,6 @@
         "source_field": "user.department",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false,
         "unsafe_match_values": []
       },
       "start": {
