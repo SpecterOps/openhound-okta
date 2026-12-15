@@ -19,7 +19,11 @@ from openhound_saml_producer.facts import (
 )
 
 from openhound_okta.kinds import nodes as nk
-from openhound_okta.oin_routes import SamlRouteEvidence, resolve_oin_routes
+from openhound_okta.oin_routes import (
+    SamlRouteEvidence,
+    default_name_id_format,
+    resolve_oin_routes,
+)
 from openhound_okta.app_names import AppName
 from openhound_okta.saml_aws_account_federation import (
     ROLE_ATTRIBUTE,
@@ -52,6 +56,15 @@ EMAIL_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
 UNSPECIFIED_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
 TRANSIENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 PERSISTENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+# The format is not known: Okta's API does not return the default of an
+# application type, and the OIN catalog has no entry for it
+# (SpecterOps/saml-og-research#271). The value is deliberately not a SAML URI,
+# so no SAML rule or reader mistakes it for a format that Okta sent.
+UNKNOWN_NAME_ID_FORMAT = "unknown"
+# Where the NameID Format of a claim mapping comes from.
+NAME_ID_FORMAT_CONFIGURED = "okta_configured"
+NAME_ID_FORMAT_OIN_CATALOG = "oin_catalog"
+NAME_ID_FORMAT_UNKNOWN = UNKNOWN_NAME_ID_FORMAT
 # Why an eligibility edge marks a value family incomplete. The first that applies wins.
 CLAIM_MAPPINGS_UNAVAILABLE = "okta_claim_mappings_unavailable"
 SOURCE_USER_UNAVAILABLE = "okta_source_user_unavailable"
@@ -531,6 +544,21 @@ def saml_name_id_source(
     return saml_match_source(expression)
 
 
+def _states_email_format(name_id_format: str | None, format_source: str | None) -> bool:
+    """Tell whether the `emailAddress` format makes the NameID value an email value.
+
+    A configured format does. A format from the OIN catalog does not: Okta sent
+    a value that is not an email address with the catalog format of Miro
+    (SpecterOps/GlobalTechRange#1948, case B). The rule for such a value is
+    open in SpecterOps/saml-og-research#273, so the value keeps the family of an
+    `unspecified` NameID.
+    """
+
+    return name_id_format == EMAIL_NAME_ID_FORMAT and (
+        format_source != NAME_ID_FORMAT_OIN_CATALOG
+    )
+
+
 def saml_claim_projection(
     *,
     source_property: str | None,
@@ -538,6 +566,7 @@ def saml_claim_projection(
     claim_type: str,
     name_id_format: str | None,
     mapping_origin: str | None = None,
+    name_id_format_source: str | None = None,
 ) -> ClaimProjection | None:
     """Return an exact v0.4 native-property projection, if one is approved.
 
@@ -561,7 +590,7 @@ def saml_claim_projection(
 
     if (
         claim_type == "name_id"
-        and name_id_format == EMAIL_NAME_ID_FORMAT
+        and _states_email_format(name_id_format, name_id_format_source)
         and source in _V0_4_EMAIL_NAME_ID_SOURCES
     ):
         predicate = "email_address_nameid"
@@ -702,7 +731,9 @@ def _claim_family(mapping: Any, direct_field: tuple[str, str] | None) -> str:
         )
         if name_id_format == TRANSIENT_NAME_ID_FORMAT:
             return "transient"
-        if name_id_format == EMAIL_NAME_ID_FORMAT:
+        if _states_email_format(
+            name_id_format, _mapping_get(mapping, "name_id_format_source")
+        ):
             return "email_match_values"
         if name_id_format == PERSISTENT_NAME_ID_FORMAT:
             return "scoped_exact_match_values"
@@ -1370,6 +1401,23 @@ def saml_federation_provider_row(application) -> dict[str, Any] | None:
     }
 
 
+def _name_id_format(app_name: Any, configured_format: str | None) -> tuple[str, str]:
+    """Return the NameID Format of an application and where it comes from.
+
+    A configured `subjectNameIdFormat` wins. Okta's API returns none for an
+    application that has none, yet Okta still sends the default of the
+    application type, which the OIN catalog records. With no catalog entry the
+    format is `unknown`. Every other read of the format treats `unknown` like an
+    `unspecified` format: it matches none of the format checks.
+    """
+
+    if configured_format:
+        return configured_format, NAME_ID_FORMAT_CONFIGURED
+    if catalog_format := default_name_id_format(app_name):
+        return catalog_format, NAME_ID_FORMAT_OIN_CATALOG
+    return UNKNOWN_NAME_ID_FORMAT, NAME_ID_FORMAT_UNKNOWN
+
+
 def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
     sign_on = _sign_on(application)
     if not is_saml_application(application) or not sign_on:
@@ -1384,6 +1432,9 @@ def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
 
     if subject_template or user_name_template:
         native_format = _clean(getattr(sign_on, "subject_name_id_format", None))
+        name_id_format, name_id_format_source = _name_id_format(
+            application.name, native_format
+        )
         rows.append(
             {
                 "id": saml_claim_mapping_id(application.id, len(rows)),
@@ -1403,8 +1454,9 @@ def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
                 ),
                 "expression": subject_template or user_name_template,
                 "name_id_format": native_format,
-                "format": native_format or UNSPECIFIED_NAME_ID_FORMAT,
+                "format": name_id_format,
                 "format_was_omitted": native_format is None,
+                "name_id_format_source": name_id_format_source,
                 "name_format": None,
                 "name_format_was_omitted": None,
             }

@@ -23,7 +23,9 @@ from openhound_okta.models.saml_common import PRODUCER
 from openhound_okta.models.saml import (
     _V0_4_PROJECTION_PROPERTIES,
     EMAIL_NAME_ID_FORMAT,
+    PERSISTENT_NAME_ID_FORMAT,
     SAML_CONTRACT_VERSION,
+    TRANSIENT_NAME_ID_FORMAT,
     saml_account_resolution_field_row,
     saml_account_resolution_rule_row,
     saml_acs_rows,
@@ -502,6 +504,39 @@ def test_application_user_without_a_source_user_has_no_values_and_says_why(
     )
 
 
+@pytest.mark.parametrize(
+    ("format_source", "email_values", "scoped_values"),
+    [
+        # A configured emailAddress format makes the value an email value.
+        ("okta_configured", ["tzielinski-workshops"], []),
+        # The catalog format does not. Okta sent this value with it (GTR#1948, case B).
+        ("oin_catalog", [], ["tzielinski-workshops"]),
+    ],
+)
+def test_catalog_email_format_does_not_make_the_name_id_an_email_value(
+    format_source, email_values, scoped_values
+) -> None:
+    mapping = _claim_mapping(
+        0,
+        mapping_origin="application_user_name",
+        format=EMAIL_NAME_ID_FORMAT,
+        name_id_format_source=format_source,
+    )
+    app_user = _application_user(
+        app_status="ACTIVE", credentials={"userName": "tzielinski-workshops"}
+    )
+    app_user._lookup = _SamlLookup(
+        status="ACTIVE",
+        source_profile={"login": "tomasz.zielinski@example.test"},
+        claim_mappings=(mapping,),
+    )
+
+    eligible = next(e for e in app_user.edges if e.kind == ek.SAML_ELIGIBLE_FOR)
+
+    assert eligible.properties.email_match_values == email_values
+    assert eligible.properties.scoped_exact_match_values == scoped_values
+
+
 def test_saml_provider_is_emitted_when_route_metadata_is_partial(tmp_path):
     app = _application(settings={"app": {}, "signOn": {}})
 
@@ -682,6 +717,37 @@ def test_inbound_and_outbound_route_assets_have_distinct_conversion_names():
         SamlAssertionConsumerService.__name__
         != SamlServiceProviderAssertionConsumerService.__name__
     )
+
+
+@pytest.mark.parametrize(
+    ("app_name", "configured", "expected", "source"),
+    [
+        # A configured format wins over the catalog.
+        (
+            "slack",
+            TRANSIENT_NAME_ID_FORMAT,
+            TRANSIENT_NAME_ID_FORMAT,
+            "okta_configured",
+        ),
+        # The catalog fills in an application type that has none configured.
+        ("slack", None, PERSISTENT_NAME_ID_FORMAT, "oin_catalog"),
+        # No catalog entry: the format is unknown, and it is not a SAML URI.
+        ("custom_saml", None, "unknown", "unknown"),
+    ],
+)
+def test_name_id_format_comes_from_the_configuration_then_the_catalog(
+    app_name, configured, expected, source
+):
+    sign_on = {"subjectNameIdTemplate": "${source.login}"}
+    if configured:
+        sign_on["subjectNameIdFormat"] = configured
+    app = _application(name=app_name, settings={"app": {}, "signOn": sign_on})
+
+    (row,) = saml_claim_mapping_rows(app)
+
+    assert row["format"] == expected
+    assert row["format_was_omitted"] is (configured is None)
+    assert row["name_id_format_source"] == source
 
 
 def test_saml_provider_emits_claim_mapping_explanation(tmp_path):

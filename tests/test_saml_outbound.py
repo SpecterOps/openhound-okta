@@ -154,6 +154,21 @@ def test_provider_and_claim_mapping_titles_use_one_label(
     assert names == [f"{title}:NameID"]
 
 
+def test_unknown_name_id_format_is_written_as_unknown_and_marked_omitted(
+    tmp_path: Path,
+) -> None:
+    sign_on = {"subjectNameIdTemplate": "${source.login}"}
+    app = _application(settings={"app": {}, "signOn": sign_on})
+
+    nodes, _ = _convert(app, tmp_path)
+
+    (mapping,) = [n for n in nodes if "SAML_ClaimMapping" in n["kinds"]]
+    properties = mapping["properties"]
+    assert properties["format"] == "unknown"
+    assert properties["format_was_omitted"] is True
+    assert properties["okta_name_id_format_source"] == "unknown"
+
+
 def test_provider_names_the_facts_that_it_omits(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

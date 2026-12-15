@@ -260,9 +260,9 @@ The NameID Format decides where the value goes:
 
 | NameID Format | Where the value goes | Missing or blank value |
 | --- | --- | --- |
-| `unspecified` (or omitted) | `match_values` and `scoped_exact_match_values`. Also `email_match_values` when the email rule below applies. | `scoped_exact_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
+| `unspecified` (or `unknown`) | `match_values` and `scoped_exact_match_values`. Also `email_match_values` when the email rule below applies. | `scoped_exact_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
 | `persistent` | `match_values` and `scoped_exact_match_values` | The same as `unspecified` |
-| `emailAddress` | `match_values` and `email_match_values`. The email value is in lower case, for any value, with no test of its shape. | `email_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
+| `emailAddress`, configured | `match_values` and `email_match_values`. The email value is in lower case, for any value, with no test of its shape. | `email_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
 | `transient` | `match_values` and `unsafe_match_values`. The `SAML_HasClaimValue` edge keeps the value as unsafe evidence. | No mark on the `SAML_EligibleFor` edge and no log line. The `SAML_HasClaimValue` edge is incomplete, with no reason. |
 
 The `SAML_EligibleFor` edge has the value. For the `unspecified`, `persistent`,
@@ -319,23 +319,61 @@ earlier version has the template field (for example `source.login`) as
 - **Gaps.** No sign-in shows a service provider account that accepts a short
   NameID. The four receivers are staging addresses. No capture covers an
   application with a `subjectNameIdTemplate` other than `${user.userName}` and
-  an application user name that differs from the profile. The collector does not
-  change the NameID Format. Okta sends a format that depends on the application
-  type when `subjectNameIdFormat` is empty (SAML 1.1 `unspecified` for the two
-  GlobalProtect applications, SAML 1.1 `emailAddress` for Miro, SAML 2.0
-  `unspecified` for `amazon_aws`), and the collector writes the SAML 1.1
-  `unspecified` URI.
+  an application user name that differs from the profile. No capture of a Slack
+  application checked the NameID value (see [The NameID Format](#the-nameid-format)).
 
 A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
-`unsafe_match_values`. The claim value edge keeps it too. An omitted NameID
-Format is `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` in a new
-collection. A saved collection of an earlier version keeps the 1.0 URI.
+`unsafe_match_values`. The claim value edge keeps it too.
+
+### The NameID Format
+
+The Okta API returns `subjectNameIdFormat` only when someone set it. When it is
+empty, Okta still sends a format, and the format depends on the application
+type. The collector takes the format in this order:
+
+| Case | NameID Format of the claim mapping | `okta_name_id_format_source` |
+| --- | --- | --- |
+| `subjectNameIdFormat` is set | The configured format. `format_was_omitted` is false. | `okta_configured` |
+| It is empty, and the OIN catalog has a default for the application type | The catalog format. `format_was_omitted` is true. | `oin_catalog` |
+| It is empty, and the catalog has no entry (a custom application, or an OIN application with no evidence) | The literal value `unknown`. See below. `format_was_omitted` is true. | `unknown` |
+
+The catalog is in `src/openhound_okta/oin_routes/catalog.py`. It has seven
+application types, each with its evidence and the date of that evidence. The
+[evidence page](saml-oin-route-evidence.md#nameid-format-defaults) lists them.
+The catalog adds no API call and no query. The collector reads it once for each
+application, not for each user.
+
+An application type moves to the row of the table in [The NameID value](#the-nameid-value)
+that its format names. A Slack application with no configured format is a
+`persistent` application.
+
+A catalog `emailAddress` format is the exception. A Miro or Zoom application
+with no configured format has the `emailAddress` format on its claim mapping
+node, but its value uses the `unspecified` row of the table: `match_values` and
+`scoped_exact_match_values`, and `email_match_values` only when the email rule
+for `unspecified` applies. Okta sent a value that is not an email address with
+this format (`tzielinski-workshops`, SpecterOps/GlobalTechRange#1948, case B),
+so the format does not show that the value is an email address. The rule for
+such a value is under review in SpecterOps/saml-og-research#273. A configured
+`emailAddress` format keeps the `emailAddress` row.
+
+When the format is not known, the `format` property of the claim mapping node is
+the literal text `unknown`. It is not a SAML URI. Okta's API does not return the
+default format of an application type, and the catalog has no entry for it. The
+value is not the SAML 1.1 `unspecified` URI, because Okta did not say that it
+sent that format. `format_was_omitted` is true, and `okta_name_id_format_source`
+is `unknown`. The collector treats `unknown` like `unspecified` for the NameID
+value: it matches none of the `transient`, `persistent`, or `emailAddress`
+checks, so the value goes where the `unspecified` row of the table says. A rule
+that names a SAML format does not match a mapping with the format `unknown`. A
+saved collection of an earlier version keeps the format that it holds. The
+collection must run again to use the catalog.
 
 The `SAML_EligibleFor` edge has `assignment_source` (`direct_assignment` for a
 user assignment, `group_assignment` for a group assignment) and the extra
-`okta_source_properties`. The claim mapping node has `okta_expression` and
-`okta_mapping_origin`. The provider node has `okta_app_name` and
-`okta_app_status`.
+`okta_source_properties`. The claim mapping node has `okta_expression`,
+`okta_mapping_origin`, and `okta_name_id_format_source`. The provider node has
+`okta_app_name` and `okta_app_status`.
 
 The title of a claim mapping node is in `name` and `displayname`. The title is
 the provider label, a colon, and the claim name, for example

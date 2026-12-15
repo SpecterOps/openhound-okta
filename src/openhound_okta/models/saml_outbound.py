@@ -477,6 +477,7 @@ class SamlClaimMapping(SamlAsset):
     name_id_format: str | None = None
     format: str | None = None
     format_was_omitted: bool | None = None
+    name_id_format_source: str | None = None
     name_format: str | None = None
     name_format_was_omitted: bool | None = None
 
@@ -495,6 +496,7 @@ class SamlClaimMapping(SamlAsset):
                 claim_type=self.claim_type,
                 name_id_format=self.format,
                 mapping_origin=self.mapping_origin,
+                name_id_format_source=self.name_id_format_source,
             )
             if shadow
             else None
@@ -530,6 +532,7 @@ class SamlClaimMapping(SamlAsset):
             extras={
                 "okta_expression": self.expression,
                 "okta_mapping_origin": self.mapping_origin,
+                "okta_name_id_format_source": self.name_id_format_source,
             },
         )
         return claim_mapping_node(PRODUCER, fact)
