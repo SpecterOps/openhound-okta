@@ -645,6 +645,14 @@ def _application_user_direct_values(
 
     if source_profile is not _MISSING:
         return _source_exact_values(_profile_field(source_profile, field_name))
+
+    # Legacy collections did not expose the source-user lookup. Preserve their
+    # resolved application username for the common source.login template.
+    if field_name.casefold() == "login" and credentials is not None:
+        username = getattr(credentials, "username", _MISSING)
+        values = _source_exact_values(username)
+        if values:
+            return values
     return _source_exact_values(_profile_field(profile, field_name))
 
 
@@ -653,15 +661,12 @@ def _source_login_email_values(
     values: list[str],
     source_profile: Any,
 ) -> list[str]:
-    """Email-shaped NameID values of a `source.login` or application user name field."""
-
-    is_source_login = (
-        source_profile is not _MISSING
-        and direct_field is not None
-        and direct_field[0] == "source"
-        and direct_field[1].casefold() == "login"
-    )
-    if direct_field != APPLICATION_USER_NAME_FIELD and not is_source_login:
+    if (
+        source_profile is _MISSING
+        or direct_field is None
+        or direct_field[0] != "source"
+        or direct_field[1].casefold() != "login"
+    ):
         return []
 
     result: list[str] = []
@@ -792,6 +797,10 @@ def saml_application_assertion_evidence(
         direct_field = _direct_profile_field(expression)
         declared_source = _mapping_get(mapping, "source_property")
         application_user_name = reads_application_user_name(origin, expression)
+        # Email promotion keys on the template's own source.login field, so an
+        # appuser.userName template is never promoted from its shape. The email
+        # rule for application user names is open (SpecterOps/saml-og-research#273).
+        template_field = direct_field
         if application_user_name:
             # The value is the application user name of this assignment. The
             # template (a profile field or a function) says how Okta built it,
@@ -815,7 +824,7 @@ def saml_application_assertion_evidence(
         family = _claim_family(mapping, direct_field)
         source_login_email_values = (
             _source_login_email_values(
-                direct_field,
+                template_field,
                 values,
                 source_profile,
             )
