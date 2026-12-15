@@ -669,6 +669,14 @@ def _source_login_email_values(
     ):
         return []
 
+    # A value is promoted only when it equals the profile login of this user,
+    # after the same trim and case fold as the email value. An application user
+    # name that differs from the login stays an exact match value only, and
+    # without a profile login nothing is promoted (SpecterOps/saml-og-research#273).
+    login_keys = {
+        login.strip().casefold()
+        for login in _source_exact_values(_profile_field(source_profile, "login"))
+    }
     result: list[str] = []
     for value in values:
         if any(
@@ -679,6 +687,8 @@ def _source_login_email_values(
         if any(character.isspace() for character in trimmed):
             continue
         if trimmed.count("@") != 1 or not all(trimmed.split("@", 1)):
+            continue
+        if trimmed.casefold() not in login_keys:
             continue
         result.append(trimmed.casefold())
     return result
