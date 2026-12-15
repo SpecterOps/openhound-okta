@@ -19,6 +19,21 @@ class SamlRouteEvidence:
 
 
 @dataclass(frozen=True)
+class NameIdFormatDefault:
+    """The NameID Format that Okta sends for an application type with no configured format.
+
+    The Okta API does not return this default, so the catalog records it with
+    the evidence that shows it. `evidence_reviewed_at` is the date of the newest
+    evidence, because Okta can change the default of an application type.
+    """
+
+    app_key: str
+    name_id_format: str
+    evidence_references: tuple[str, ...]
+    evidence_reviewed_at: str
+
+
+@dataclass(frozen=True)
 class OinRouteResolution:
     routes: tuple[SamlRouteEvidence, ...] = ()
     diagnostics: tuple[str, ...] = ()

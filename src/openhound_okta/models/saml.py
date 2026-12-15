@@ -19,7 +19,11 @@ from openhound_saml_producer.facts import (
 )
 
 from openhound_okta.kinds import nodes as nk
-from openhound_okta.oin_routes import SamlRouteEvidence, resolve_oin_routes
+from openhound_okta.oin_routes import (
+    SamlRouteEvidence,
+    default_name_id_format,
+    resolve_oin_routes,
+)
 from openhound_okta.app_names import AppName
 from openhound_okta.saml_aws_account_federation import (
     ROLE_ATTRIBUTE,
@@ -52,6 +56,10 @@ EMAIL_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
 UNSPECIFIED_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
 TRANSIENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 PERSISTENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+# Where the NameID Format of a claim mapping comes from.
+NAME_ID_FORMAT_CONFIGURED = "okta_configured"
+NAME_ID_FORMAT_OIN_CATALOG = "oin_catalog"
+NAME_ID_FORMAT_NOT_KNOWN = "not_known"
 # Why an eligibility edge marks a value family incomplete. The first that applies wins.
 CLAIM_MAPPINGS_UNAVAILABLE = "okta_claim_mappings_unavailable"
 SOURCE_USER_UNAVAILABLE = "okta_source_user_unavailable"
@@ -1370,6 +1378,24 @@ def saml_federation_provider_row(application) -> dict[str, Any] | None:
     }
 
 
+def _name_id_format(
+    app_name: Any, configured_format: str | None
+) -> tuple[str | None, str]:
+    """Return the NameID Format of an application and where it comes from.
+
+    A configured `subjectNameIdFormat` wins. Okta's API returns none for an
+    application that has none, yet Okta still sends the default of the
+    application type, which the OIN catalog records. With no catalog entry the
+    format is not known, and the row has no format.
+    """
+
+    if configured_format:
+        return configured_format, NAME_ID_FORMAT_CONFIGURED
+    if catalog_format := default_name_id_format(app_name):
+        return catalog_format, NAME_ID_FORMAT_OIN_CATALOG
+    return None, NAME_ID_FORMAT_NOT_KNOWN
+
+
 def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
     sign_on = _sign_on(application)
     if not is_saml_application(application) or not sign_on:
@@ -1384,6 +1410,9 @@ def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
 
     if subject_template or user_name_template:
         native_format = _clean(getattr(sign_on, "subject_name_id_format", None))
+        name_id_format, name_id_format_source = _name_id_format(
+            application.name, native_format
+        )
         rows.append(
             {
                 "id": saml_claim_mapping_id(application.id, len(rows)),
@@ -1403,8 +1432,9 @@ def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
                 ),
                 "expression": subject_template or user_name_template,
                 "name_id_format": native_format,
-                "format": native_format or UNSPECIFIED_NAME_ID_FORMAT,
+                "format": name_id_format,
                 "format_was_omitted": native_format is None,
+                "name_id_format_source": name_id_format_source,
                 "name_format": None,
                 "name_format_was_omitted": None,
             }
