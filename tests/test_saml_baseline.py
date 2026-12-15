@@ -125,7 +125,7 @@ def _convert_tenant(
 
 @pytest.mark.parametrize("mode", ["expanded", "shadow"])
 def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
-    """Retain every record and property except the converter's run timestamp."""
+    """Retain every record and property except `last_seen` and `traversable`."""
     tenants: dict[str, RowsByTable] = json.loads(
         (BASELINE_DIR / "input.json").read_text(encoding="utf-8")
     )
@@ -140,6 +140,9 @@ def test_saml_graph_matches_baseline(tmp_path: Path, mode: str) -> None:
     assert assert_conformant({"graph": graph}, producer=PRODUCER) == []
     for node in graph["nodes"]:
         node["properties"].pop("last_seen", None)
+    # OpenHound core 0.6 removes `traversable` from edges; core 0.5 keeps it.
+    for edge in graph["edges"]:
+        edge["properties"].pop("traversable", None)
     # IDs can be shared. Whole-record tie breaks also preserve repeated edges.
     graph["nodes"].sort(key=lambda node: (node["id"], _json(node)))
     graph["edges"].sort(key=_json)
