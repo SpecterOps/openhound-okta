@@ -117,8 +117,8 @@ A running container does not update automatically when a tag changes in GHCR.
 
 | Named volume | Contents |
 | --- | --- |
-| `collector-data` | DLT state, the DuckDB lookup database, and application logs under `/var/lib/openhound` |
-| `raw-data` | Raw collection output under `/tmp/openhound` |
+| `collector-data` | DLT state and application logs under `/var/lib/openhound` |
+| `raw-data` | Raw collection output and the DuckDB lookup database under `/tmp/openhound` |
 
 ```sh
 docker compose ps -a
