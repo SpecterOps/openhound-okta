@@ -319,8 +319,11 @@ earlier version has the template field (for example `source.login`) as
 - **Gaps.** No sign-in shows a service provider account that accepts a short
   NameID. The four receivers are staging addresses. No capture covers an
   application with a `subjectNameIdTemplate` other than `${user.userName}` and
-  an application user name that differs from the profile. No capture of a Slack
-  application checked the NameID value (see [The NameID Format](#the-nameid-format)).
+  an application user name that differs from the profile. The captures of
+  `SpecterOps/GlobalTechRange#2056` show the application user name as the NameID
+  value for the seven catalog application types, Slack included (see
+  [The NameID Format](#the-nameid-format) and the
+  [evidence page](saml-oin-route-evidence.md)).
 
 A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
 `unsafe_match_values`. The claim value edge keeps it too.
