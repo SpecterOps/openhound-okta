@@ -234,9 +234,9 @@ In both cases the value is written exactly as Okta returns it, and the source
 field is `appuser.userName` (Okta's name for the value) on the claim mapping node
 and on the edges. The value is in `scoped_exact_match_values` and `match_values`
 of the `SAML_EligibleFor` edge. It adds no API call and no query: the collector
-reads the application user row that it already collects. A value that is an email
-address also goes in `email_match_values`, as for any other NameID value that is
-email-shaped. The `SAML_EligibleFor` edge is the only edge with the value. The collector
+reads the application user row that it already collects. Whether an email-shaped
+value also goes in `email_match_values` is open (SpecterOps/saml-og-research#273).
+The `SAML_EligibleFor` edge is the only edge with the value. The collector
 writes no `SAML_HasClaimValue` edge for this NameID, so no second value can
 differ from it.
 
