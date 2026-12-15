@@ -504,6 +504,39 @@ def test_application_user_without_a_source_user_has_no_values_and_says_why(
     )
 
 
+@pytest.mark.parametrize(
+    ("format_source", "email_values", "scoped_values"),
+    [
+        # A configured emailAddress format makes the value an email value.
+        ("okta_configured", ["tzielinski-workshops"], []),
+        # The catalog format does not. Okta sent this value with it (GTR#1948, case B).
+        ("oin_catalog", [], ["tzielinski-workshops"]),
+    ],
+)
+def test_catalog_email_format_does_not_make_the_name_id_an_email_value(
+    format_source, email_values, scoped_values
+) -> None:
+    mapping = _claim_mapping(
+        0,
+        mapping_origin="application_user_name",
+        format=EMAIL_NAME_ID_FORMAT,
+        name_id_format_source=format_source,
+    )
+    app_user = _application_user(
+        app_status="ACTIVE", credentials={"userName": "tzielinski-workshops"}
+    )
+    app_user._lookup = _SamlLookup(
+        status="ACTIVE",
+        source_profile={"login": "tomasz.zielinski@example.test"},
+        claim_mappings=(mapping,),
+    )
+
+    eligible = next(e for e in app_user.edges if e.kind == ek.SAML_ELIGIBLE_FOR)
+
+    assert eligible.properties.email_match_values == email_values
+    assert eligible.properties.scoped_exact_match_values == scoped_values
+
+
 def test_saml_provider_is_emitted_when_route_metadata_is_partial(tmp_path):
     app = _application(settings={"app": {}, "signOn": {}})
 
