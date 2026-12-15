@@ -48,6 +48,20 @@ set of nodes has its own route edges (`SAML_IssuesAssertionsTo` and
 `SAML_HasAssertionConsumerService`). The counts of `SAML_*` nodes and edges stay
 higher until you remove the earlier nodes.
 
+### Roll back to an earlier collector version
+
+A collection by this version writes the source field `appuser.userName` on the
+claim mapping of an application user name NameID. The lookup of this version
+keeps that field. An earlier converter sees a conflict with the `source.login`
+template, and it writes an incomplete `SAML_EligibleFor` edge with the reason
+`okta_assertion_value_unresolved` for each assignment of the application. The
+log has no line for this.
+
+After a rollback, collect again with the earlier collector version. Then run the
+preproc phase and the convert phase. Running the preproc phase alone does not
+help. It copies the rows of the collection, and the rows of a collection by this
+version still declare `appuser.userName`.
+
 ### Find the earlier nodes
 
 This query selects only the earlier nodes:
@@ -232,18 +246,35 @@ two cases:
 
 In both cases the value is written exactly as Okta returns it, and the source
 field is `appuser.userName` (Okta's name for the value) on the claim mapping node
-and on the edges. The value is in `scoped_exact_match_values` and `match_values`
-of the `SAML_EligibleFor` edge. It adds no API call and no query: the collector
-reads the application user row that it already collects. Whether an email-shaped
-value also goes in `email_match_values` is open (SpecterOps/saml-og-research#273).
-The `SAML_EligibleFor` edge is the only edge with the value. The collector
-writes no `SAML_HasClaimValue` edge for this NameID, so no second value can
-differ from it.
+and on the edges. It adds no API call and no query. The profile login that the
+email rule uses is in the user row that the collector already reads for the
+assignment.
+
+The NameID Format decides where the value goes:
+
+| NameID Format | Where the value goes | Missing or blank value |
+| --- | --- | --- |
+| `unspecified` (or omitted) | `match_values` and `scoped_exact_match_values`. Also `email_match_values` when the email rule below applies. | `scoped_exact_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
+| `persistent` | `match_values` and `scoped_exact_match_values` | The same as `unspecified` |
+| `emailAddress` | `match_values` and `email_match_values`. The email value is in lower case, for any value, with no test of its shape. | `email_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
+| `transient` | `match_values` and `unsafe_match_values`. The `SAML_HasClaimValue` edge keeps the value as unsafe evidence. | No mark on the `SAML_EligibleFor` edge and no log line. The `SAML_HasClaimValue` edge is incomplete, with no reason. |
+
+The `SAML_EligibleFor` edge has the value. For the `unspecified`, `persistent`,
+and `emailAddress` formats, the collector writes no `SAML_HasClaimValue` edge
+for this NameID. For `transient`, it writes one.
+
+The email rule for an `unspecified` NameID is the existing `source.login` rule.
+The value goes in `email_match_values` when the user name template of the
+application is `source.login`, the value is email-shaped (one `@`, with no space
+or control character), and the value equals the profile login of the user after
+trimming and case folding. It does not go in when the template is another field
+or a function (for example `appuser.userName`), when the value differs from the
+profile login, or when the profile has no login. The email rule for application
+user names is under review in SpecterOps/saml-og-research#273.
 
 An assignment with no application user name, or a blank one, has no value. The
-edge marks `scoped_exact_match_values` incomplete with the reason
-`okta_application_user_name_unavailable`, and the log has one line. The collector
-does not use the login or the email in its place, and the conversion continues.
+collector does not use the login or the email in its place, and the conversion
+continues. The table shows the mark for each format.
 
 The v0.4 shadow mode declares no projection for this mapping. The contract
 profile `openhound_okta_principal_property_v1` projects properties of the
