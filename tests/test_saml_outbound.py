@@ -105,12 +105,16 @@ def test_outbound_graph_is_conformant_and_has_one_edge_for_each_route(
         "HTTP-POST",
     )
     assert route["properties"]["is_default"] is True
-    assert "omitted_facts" not in _provider_node(nodes)
+    assert _provider_node(nodes)["omitted_facts"] == []
 
 
 def test_rows_of_one_endpoint_that_disagree_leave_the_property_out(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """The route leaves out index.
+
+    The provider node keeps omitted_facts as an empty list.
+    """
     url = "https://sp.example.test/saml/consume"
     app = _application(
         settings={
@@ -128,7 +132,7 @@ def test_rows_of_one_endpoint_that_disagree_leave_the_property_out(
 
     (route,) = [e for e in edges if e["kind"] == ek.SAML_ISSUES_ASSERTIONS_TO]
     assert "index" not in route["properties"]
-    assert "omitted_facts" not in _provider_node(nodes)
+    assert _provider_node(nodes)["omitted_facts"] == []
     assert "route_properties_differ" in caplog.text
 
 
