@@ -242,7 +242,7 @@
       }
     },
     {
-      "name": "email_shaped_application_user_name_is_an_email_value",
+      "name": "appuser_username_is_not_source_profile_email",
       "source_profile": {
         "login": "alice.saml@example.test",
         "email": "alice.saml@example.test"
@@ -265,7 +265,7 @@
       ],
       "expected": {
         "match_values": ["alice.saml@example.test"],
-        "email_match_values": ["alice.saml@example.test"],
+        "email_match_values": [],
         "scoped_exact_match_values": ["alice.saml@example.test"],
         "incomplete_match_value_fields": [],
         "source_properties": ["appuser.userName"]
