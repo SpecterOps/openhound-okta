@@ -1135,7 +1135,7 @@ requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "joserfc", specifier = ">=1.6.3" },
     { name = "openhound", specifier = ">=0.6.1" },
-    { name = "openhound-saml-producer", specifier = "==0.5.0rc7" },
+    { name = "openhound-saml-producer", specifier = "==0.5.0rc8" },
 ]
 
 [package.metadata.requires-dev]
@@ -1152,14 +1152,14 @@ dev = [
 
 [[package]]
 name = "openhound-saml-producer"
-version = "0.5.0rc7"
+version = "0.5.0rc8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "openhound" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8c/82/cc0d734bc732da7b49fb56d06e96cd02e0c6a78ea4ba95c37f18373e70a1/openhound_saml_producer-0.5.0rc7.tar.gz", hash = "sha256:732efc4954899983e0e710353c772947ad1d44620d4c6479df00b53844fc6d4b", size = 144598, upload-time = "2026-12-11T18:41:08.598Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/65/b0/74af65028e41f1208dc5263c58d2120d3ea65609cb7baced9ec8797c9b11/openhound_saml_producer-0.5.0rc8.tar.gz", hash = "sha256:a66926132d5a0a355ca6d29c8f16a25698740a9ca605ea816ba2ab945fc7f822", size = 145082, upload-time = "2026-12-15T19:26:53.898Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/5d/86ccbd6cdc73e98ea6fa537624df334e9eb490c4cbc2993e5d01f1a85c39/openhound_saml_producer-0.5.0rc7-py3-none-any.whl", hash = "sha256:b394b9e029e5671f07eac3293b558281b410c94d6ea8d47d482c9a20a35a7080", size = 121507, upload-time = "2026-12-11T18:41:07.663Z" },
+    { url = "https://files.pythonhosted.org/packages/77/e5/67646798ea29fb982cf98798f16c33d3521dbfcd5eb2411a21d07e4b7762/openhound_saml_producer-0.5.0rc8-py3-none-any.whl", hash = "sha256:dfa306624d936b8d3969770b742c6d8f365058cff6ced19a30b9c26a2d6c2618", size = 121848, upload-time = "2026-12-15T19:26:52.777Z" },
 ]
 
 [[package]]

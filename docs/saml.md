@@ -173,6 +173,9 @@ identity only and this code, and writes no edge for it. Identical repeated rows
 write the same node and edges more than once. The collector does not handle
 this case, and a real collection does not give it.
 
+Every `SAML_ServiceProvider` node has `omitted_facts`. The list is empty when no
+fact is left out.
+
 The library IDs differ from the IDs of earlier collector versions. See
 [Upgrade from an earlier collector version](#upgrade-from-an-earlier-collector-version).
 
@@ -195,6 +198,9 @@ Single sign-on URL has no index, and Okta documents it as the default ACS.
 When the collector cannot prove a fact, it leaves the fact out. The
 `SAML_FederationProvider` node then lists a reason code in `omitted_facts`, and
 the log has one `saml fact problem` line with the application ID.
+
+Every `SAML_FederationProvider` node has `omitted_facts`. The list is empty when
+no fact is left out.
 
 | Code | Case |
 | --- | --- |
@@ -262,6 +268,9 @@ The NameID Format decides where the value goes:
 The `SAML_EligibleFor` edge has the value. For the `unspecified`, `persistent`,
 and `emailAddress` formats, the collector writes no `SAML_HasClaimValue` edge
 for this NameID. For `transient`, it writes one.
+
+Every `SAML_EligibleFor` edge and every v0.3 `SAML_HasClaimValue` edge has
+`unsafe_match_values`. The list is empty when the edge has no unsafe value.
 
 The email rule for an `unspecified` NameID is the existing `source.login` rule.
 The value goes in `email_match_values` when the user name template of the
