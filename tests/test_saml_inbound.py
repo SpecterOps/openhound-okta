@@ -172,7 +172,8 @@ def test_inbound_graph_keeps_the_direct_link_and_the_login_rule(tmp_path: Path) 
     assert {"SAML_TrustsIssuer", "SAML_HasAssertionConsumerService"} <= {
         e["kind"] for e in edges
     }
-    assert "omitted_facts" not in _provider(nodes)
+    # The library writes an empty list when no fact is omitted.
+    assert _provider(nodes)["omitted_facts"] == []
 
 
 def test_unsupported_policy_omits_the_rule_and_the_rule_accounts(
@@ -368,7 +369,7 @@ def test_rows_of_one_endpoint_give_one_route_with_the_properties_that_agree(
         1,
         True,
     )
-    assert "omitted_facts" not in _provider(nodes)
+    assert _provider(nodes)["omitted_facts"] == []
     assert caplog.text.count("reason=route_properties_differ") == 1
 
 
@@ -406,5 +407,5 @@ def test_provider_rows_that_disagree_give_one_marked_identity(tmp_path: Path) ->
     complete = next(
         n for n in nodes if n["properties"].get("native_object_id") == "0oa_other"
     )
-    assert "omitted_facts" not in complete["properties"]
+    assert complete["properties"]["omitted_facts"] == []
     assert any(e["start"]["value"] == complete["id"] for e in edges)

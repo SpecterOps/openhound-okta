@@ -469,7 +469,8 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -952,7 +953,8 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -1077,6 +1079,7 @@
         "source_technology": "okta",
         "target_technology": "okta",
         "traversable": false,
+        "unsafe_match_values": [],
         "upn_match_values": []
       },
       "start": {
@@ -1485,6 +1488,7 @@
         "source_technology": "okta",
         "target_technology": "okta",
         "traversable": false,
+        "unsafe_match_values": [],
         "upn_match_values": []
       },
       "start": {
@@ -1557,7 +1561,8 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -1787,7 +1792,8 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -1816,7 +1822,8 @@
         "source_field": "user.login",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -1888,7 +1895,8 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -1982,6 +1990,7 @@
         "source_technology": "okta",
         "target_technology": "okta",
         "traversable": false,
+        "unsafe_match_values": [],
         "upn_match_values": []
       },
       "start": {
@@ -2538,7 +2547,8 @@
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -2963,6 +2973,7 @@
         "source_technology": "okta",
         "target_technology": "okta",
         "traversable": false,
+        "unsafe_match_values": [],
         "upn_match_values": []
       },
       "start": {
@@ -2999,6 +3010,7 @@
         "source_technology": "okta",
         "target_technology": "okta",
         "traversable": false,
+        "unsafe_match_values": [],
         "upn_match_values": []
       },
       "start": {
@@ -3091,7 +3103,8 @@
         "source_field": "user.department",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -3120,7 +3133,8 @@
         "source_field": "user.department",
         "source_technology": "okta",
         "target_technology": "okta",
-        "traversable": false
+        "traversable": false,
+        "unsafe_match_values": []
       },
       "start": {
         "match_by": "id",
@@ -4086,6 +4100,7 @@
         "native_object_name": "Org2Org SAML",
         "okta_app_name": "okta_org2org",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4107,6 +4122,7 @@
         "native_object_name": "GitHub organization",
         "okta_app_name": "githubcloud",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4202,6 +4218,7 @@
         "native_object_name": "Jamf Pro",
         "okta_app_name": "jamfsoftwareserver",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4383,6 +4400,7 @@
         "native_object_name": "AWS Role fixed",
         "okta_app_name": "template_saml_2_0",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4427,6 +4445,7 @@
         "native_object_name": "Miro custom",
         "okta_app_name": "realtime_board",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4589,6 +4608,7 @@
         "native_object_name": "Inbound Org2Org",
         "okta_idp_status": "ACTIVE",
         "okta_idp_type": "SAML2",
+        "omitted_facts": [],
         "rule_count": 1,
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
@@ -4648,6 +4668,7 @@
         "native_object_name": "Miro default",
         "okta_app_name": "realtime_board",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4684,6 +4705,7 @@
         "native_object_name": "AWS Account Federation",
         "okta_app_name": "amazon_aws",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4804,6 +4826,7 @@
         "native_object_name": "GitHub Enterprise Managed Users",
         "okta_app_name": "githubenterprisemanageduser",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4889,6 +4912,7 @@
         "native_object_name": "Zoom",
         "okta_app_name": "zoomus",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4925,6 +4949,7 @@
         "native_object_name": "AWS Account Federation (commercial)",
         "okta_app_name": "amazon_aws",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4946,6 +4971,7 @@
         "native_object_name": "GlobalProtect",
         "okta_app_name": "panw_globalprotect",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -4997,6 +5023,7 @@
         "native_object_name": "AWS Account Federation (GovCloud)",
         "okta_app_name": "amazon_aws",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -5091,6 +5118,7 @@
         "native_object_name": "AWS Account Federation (ACS override)",
         "okta_app_name": "amazon_aws",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -5135,6 +5163,7 @@
         "native_object_name": "Asana",
         "okta_app_name": "asana",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -5200,6 +5229,7 @@
         "native_object_name": "Slack",
         "okta_app_name": "slack",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -5242,6 +5272,7 @@
         "native_object_name": "AWS Role list",
         "okta_app_name": "template_saml_2_0",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
@@ -5306,6 +5337,7 @@
         "native_object_name": "AWS Role string",
         "okta_app_name": "template_saml_2_0",
         "okta_app_status": "ACTIVE",
+        "omitted_facts": [],
         "schema_contract_version": "opengraph-saml-v0.3.0",
         "technology": "okta"
       }
