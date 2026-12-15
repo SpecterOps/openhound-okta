@@ -496,6 +496,7 @@ class SamlClaimMapping(SamlAsset):
                 claim_type=self.claim_type,
                 name_id_format=self.format,
                 mapping_origin=self.mapping_origin,
+                name_id_format_source=self.name_id_format_source,
             )
             if shadow
             else None

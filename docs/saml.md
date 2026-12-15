@@ -262,7 +262,7 @@ The NameID Format decides where the value goes:
 | --- | --- | --- |
 | `unspecified` (or not known) | `match_values` and `scoped_exact_match_values`. Also `email_match_values` when the email rule below applies. | `scoped_exact_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
 | `persistent` | `match_values` and `scoped_exact_match_values` | The same as `unspecified` |
-| `emailAddress` | `match_values` and `email_match_values`. The email value is in lower case, for any value, with no test of its shape. | `email_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
+| `emailAddress`, configured | `match_values` and `email_match_values`. The email value is in lower case, for any value, with no test of its shape. | `email_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
 | `transient` | `match_values` and `unsafe_match_values`. The `SAML_HasClaimValue` edge keeps the value as unsafe evidence. | No mark on the `SAML_EligibleFor` edge and no log line. The `SAML_HasClaimValue` edge is incomplete, with no reason. |
 
 The `SAML_EligibleFor` edge has the value. For the `unspecified`, `persistent`,
@@ -344,9 +344,18 @@ The catalog adds no API call and no query. The collector reads it once for each
 application, not for each user.
 
 An application type moves to the row of the table in [The NameID value](#the-nameid-value)
-that its format names. A Miro or Zoom application with no configured format is
-an `emailAddress` application. A Slack application with no configured format is
-a `persistent` application.
+that its format names. A Slack application with no configured format is a
+`persistent` application.
+
+A catalog `emailAddress` format is the exception. A Miro or Zoom application
+with no configured format has the `emailAddress` format on its claim mapping
+node, but its value uses the `unspecified` row of the table: `match_values` and
+`scoped_exact_match_values`, and `email_match_values` only when the email rule
+for `unspecified` applies. Okta sent a value that is not an email address with
+this format (`tzielinski-workshops`, SpecterOps/GlobalTechRange#1948, case B),
+so the format does not show that the value is an email address. The rule for
+such a value is under review in SpecterOps/saml-og-research#273. A configured
+`emailAddress` format keeps the `emailAddress` row.
 
 The library `openhound-saml-producer` has no value for "not known". A NameID
 claim mapping must have a format, and the correlator rejects one without it.

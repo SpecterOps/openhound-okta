@@ -225,9 +225,12 @@ Effect on the NameID value:
   (`#1948` case B). The page does not say which value Okta sends for
   `persistent`.
 - `emailAddress` (SAML Core 2.0, section 8.3.2) puts the value in
-  `email_match_values` for any value, with no test of its shape. Miro and Zoom
-  applications with no configured format now follow this rule. The question
-  whether such a value is an email address is open in
+  `email_match_values` for any value, with no test of its shape, when someone
+  configured it. The Miro and Zoom entries do not do this. The claim mapping
+  node of such an application shows the `emailAddress` format, but the value
+  uses the same families as an `unspecified` NameID. Okta sent a value that is
+  not an email address with this format (`#1948` case B), so the format alone
+  does not show that the value is an email address. The question is open in
   `SpecterOps/saml-og-research#273`.
 - `persistent` (SAML Core 2.0, section 8.3.7) puts the value in
   `scoped_exact_match_values`. The collector states the application user name as

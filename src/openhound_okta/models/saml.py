@@ -539,6 +539,21 @@ def saml_name_id_source(
     return saml_match_source(expression)
 
 
+def _states_email_format(name_id_format: str | None, format_source: str | None) -> bool:
+    """Tell whether the `emailAddress` format makes the NameID value an email value.
+
+    A configured format does. A format from the OIN catalog does not: Okta sent
+    a value that is not an email address with the catalog format of Miro
+    (SpecterOps/GlobalTechRange#1948, case B). The rule for such a value is
+    open in SpecterOps/saml-og-research#273, so the value keeps the family of an
+    `unspecified` NameID.
+    """
+
+    return name_id_format == EMAIL_NAME_ID_FORMAT and (
+        format_source != NAME_ID_FORMAT_OIN_CATALOG
+    )
+
+
 def saml_claim_projection(
     *,
     source_property: str | None,
@@ -546,6 +561,7 @@ def saml_claim_projection(
     claim_type: str,
     name_id_format: str | None,
     mapping_origin: str | None = None,
+    name_id_format_source: str | None = None,
 ) -> ClaimProjection | None:
     """Return an exact v0.4 native-property projection, if one is approved.
 
@@ -569,7 +585,7 @@ def saml_claim_projection(
 
     if (
         claim_type == "name_id"
-        and name_id_format == EMAIL_NAME_ID_FORMAT
+        and _states_email_format(name_id_format, name_id_format_source)
         and source in _V0_4_EMAIL_NAME_ID_SOURCES
     ):
         predicate = "email_address_nameid"
@@ -710,7 +726,9 @@ def _claim_family(mapping: Any, direct_field: tuple[str, str] | None) -> str:
         )
         if name_id_format == TRANSIENT_NAME_ID_FORMAT:
             return "transient"
-        if name_id_format == EMAIL_NAME_ID_FORMAT:
+        if _states_email_format(
+            name_id_format, _mapping_get(mapping, "name_id_format_source")
+        ):
             return "email_match_values"
         if name_id_format == PERSISTENT_NAME_ID_FORMAT:
             return "scoped_exact_match_values"

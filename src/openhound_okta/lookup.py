@@ -386,6 +386,7 @@ class OktaLookup(LookupManager):
                 "name_id_format",
                 "format",
                 "format_was_omitted",
+                "name_id_format_source",
                 "name_format",
                 "name_format_was_omitted",
             )
