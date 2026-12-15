@@ -199,6 +199,7 @@ that applies:
 | --- | --- |
 | `okta_claim_mappings_unavailable` | The collection has no claim mapping rows for the application. |
 | `okta_source_user_unavailable` | The collection has no usable profile of the user. |
+| `okta_application_user_name_unavailable` | The NameID is the application user name (see [The NameID value](#the-nameid-value)), and the assignment has none. |
 | `okta_assertion_value_unresolved` | The expression is not a plain profile field, the profile has no value, or the value has the wrong form. |
 
 A claim value that depends on a group test and cannot be proven has the reason
@@ -208,13 +209,82 @@ than 256 values keeps no value. The claim value has the reason
 
 The log has one `saml fact problem` line for a cause that belongs to one object.
 A user with no usable profile has one line for each assignment
-(`okta_source_user_unavailable`), and a user whose values pass the limit has one
-line (`value_list_over_limit`). An application with no claim mapping rows has
+(`okta_source_user_unavailable`), an assignment with no application user name has
+one line (`okta_application_user_name_unavailable`), and a user whose values pass
+the limit has one line (`value_list_over_limit`). An application with no claim mapping rows has
 one line with the application ID (`okta_claim_mappings_unavailable`). The log has
 no line for `okta_assertion_value_unresolved` and `okta_group_membership_unproven`.
 The collector cannot tell at the provider whether the cause is the application
 or the user, and a line for each assignment would hide the other lines. The mark
 on the edge is the signal.
+
+### The NameID value
+
+The NameID value of an assignment is the application user name of that assignment
+(`credentials.userName` of the application user row). The collector uses it in
+two cases:
+
+- The application has no `subjectNameIdTemplate`. The claim mapping has the origin
+  `application_user_name`. The user name template of the application (for
+  example `${source.login}` or `${fn:substringBefore(source.login, "@")}`) says how
+  Okta built the name. The collector does not evaluate it.
+- The `subjectNameIdTemplate` is `${user.userName}` (or `${appuser.userName}`).
+
+In both cases the value is written exactly as Okta returns it, and the source
+field is `appuser.userName` (Okta's name for the value) on the claim mapping node
+and on the edges. The value is in `scoped_exact_match_values` and `match_values`
+of the `SAML_EligibleFor` edge. It adds no API call and no query: the collector
+reads the application user row that it already collects. A value that is an email
+address also goes in `email_match_values`, as for any other NameID value that is
+email-shaped. The `SAML_EligibleFor` edge is the only edge with the value. The collector
+writes no `SAML_HasClaimValue` edge for this NameID, so no second value can
+differ from it.
+
+An assignment with no application user name, or a blank one, has no value. The
+edge marks `scoped_exact_match_values` incomplete with the reason
+`okta_application_user_name_unavailable`, and the log has one line. The collector
+does not use the login or the email in its place, and the conversion continues.
+
+The v0.4 shadow mode declares no projection for this mapping. The contract
+profile `openhound_okta_principal_property_v1` projects properties of the
+`Okta_User` node only, and the application user name is a property of the
+assignment. The value stays in the per-assignment edge. A collection of an
+earlier version has the template field (for example `source.login`) as
+`source_property` of this mapping. The convert phase now writes
+`appuser.userName` instead, so the collection need not run again.
+
+- **Provider behavior.** The Okta API reference for Application Users describes
+  `credentials.userName` as "The user's username in the app", and says that the
+  application template "defines the default username generated when a user is
+  assigned to that app". The Okta support article on `user_name_template` and
+  `subject_name_id_template` says: "By default, this will be 'user.userName',
+  which will be the same value as user_name_template". These quotes are from
+  research `SpecterOps/saml-og-research#262`. This change did not read the pages
+  again.
+- **Evidence.** The OIN lab of `SpecterOps/GlobalTechRange#1914` (Okta
+  Preview2, 2026-12-11) and the sign-in of `SpecterOps/GlobalTechRange#1947`
+  (Okta Preview1, 2026-12-11) show an application `amazon_aws` that sends the
+  application user name as the NameID. The four cases of
+  `SpecterOps/GlobalTechRange#1948` (Okta Preview1, captured 2026-12-14, collector
+  `818f777`) each have an application user name that differs from the login and
+  the email. In each case Okta sent the application user name:
+
+  | Case | Application user name rule | NameID that Okta sent |
+  | --- | --- | --- |
+  | A | Built-in prefix template, group assignment | `tomasz.kowalski` |
+  | B | `${source.login}`, name set by hand | `tzielinski-workshops` |
+  | C | Prefix template, `subjectNameIdTemplate` = `${user.userName}` | `tomasz.zielinski` |
+  | D | Custom expression | `ps-tomasz.zielinski` |
+
+- **Gaps.** No sign-in shows a service provider account that accepts a short
+  NameID. The four receivers are staging addresses. No capture covers an
+  application with a `subjectNameIdTemplate` other than `${user.userName}` and
+  an application user name that differs from the profile. The collector does not
+  change the NameID Format. Okta sends a format that depends on the application
+  type when `subjectNameIdFormat` is empty (SAML 1.1 `unspecified` for the two
+  GlobalProtect applications, SAML 1.1 `emailAddress` for Miro, SAML 2.0
+  `unspecified` for `amazon_aws`), and the collector writes the SAML 1.1
+  `unspecified` URI.
 
 A transient NameID value is on the `SAML_EligibleFor` edge in `match_values` and
 `unsafe_match_values`. The claim value edge keeps it too. An omitted NameID
@@ -256,6 +326,8 @@ sign-in path.
   other status gives `unknown`.
 - **Projection.** A claim mapping that is a direct `source.*` or `user.*` field
   has the projection properties. A transform or an `appuser.*` value has none.
+  A NameID that is the application user name of the assignment has none (see
+  [The NameID value](#the-nameid-value)).
 
 The identity keys of a grant come from every group of the policy. If the
 collector cannot write the whole policy, it writes no grant for the application.
