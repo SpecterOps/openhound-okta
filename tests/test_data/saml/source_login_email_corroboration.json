@@ -25,7 +25,7 @@
         "email_match_values": ["alice.saml@example.test"],
         "scoped_exact_match_values": ["alice.saml@example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -52,7 +52,7 @@
         "email_match_values": ["alice.saml@example.test"],
         "scoped_exact_match_values": ["Alice.SAML@Example.TEST"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -79,7 +79,7 @@
         "email_match_values": ["canary.login@example.test"],
         "scoped_exact_match_values": ["canary.login@example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -106,7 +106,7 @@
         "email_match_values": [],
         "scoped_exact_match_values": ["canary-login"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -133,7 +133,7 @@
         "email_match_values": [],
         "scoped_exact_match_values": ["alice.saml@example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -160,7 +160,7 @@
         "email_match_values": [],
         "scoped_exact_match_values": ["alice.saml @example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -184,7 +184,7 @@
         "email_match_values": ["alice.saml@example.test"],
         "scoped_exact_match_values": ["alice.saml@example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -211,11 +211,11 @@
         "email_match_values": ["alice.saml@example.test"],
         "scoped_exact_match_values": ["alice.saml@example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
     },
     {
-      "name": "missing_source_profile_does_not_use_app_username",
+      "name": "missing_source_profile_does_not_affect_application_user_name",
       "source_profile": null,
       "application_user": {
         "credentials": {"userName": "alice.saml@example.test"}
@@ -234,11 +234,11 @@
         }
       ],
       "expected": {
-        "match_values": [],
+        "match_values": ["alice.saml@example.test"],
         "email_match_values": [],
-        "scoped_exact_match_values": [],
-        "incomplete_match_value_fields": ["scoped_exact_match_values"],
-        "source_properties": []
+        "scoped_exact_match_values": ["alice.saml@example.test"],
+        "incomplete_match_value_fields": [],
+        "source_properties": ["appuser.userName"]
       }
     },
     {
@@ -283,7 +283,7 @@
           "app_id": "0oa_saml",
           "claim_name": "NameID",
           "mapping_type": "name_id",
-          "mapping_origin": "application_user_name",
+          "mapping_origin": "subject_name_id",
           "claim_type": "name_id",
           "source_property": "String.toLowerCase(source.login)",
           "expression": "String.toLowerCase(source.login)",
@@ -294,7 +294,7 @@
         "match_values": [],
         "email_match_values": [],
         "scoped_exact_match_values": [],
-        "incomplete_match_value_fields": ["scoped_exact_match_values"],
+        "incomplete_match_value_fields": [],
         "source_properties": []
       }
     },
@@ -310,7 +310,7 @@
           "app_id": "0oa_saml",
           "claim_name": "NameID",
           "mapping_type": "name_id",
-          "mapping_origin": "application_user_name",
+          "mapping_origin": "subject_name_id",
           "claim_type": "name_id",
           "source_property": "source.email",
           "expression": "source.login",
@@ -321,7 +321,7 @@
         "match_values": [],
         "email_match_values": [],
         "scoped_exact_match_values": [],
-        "incomplete_match_value_fields": ["scoped_exact_match_values"],
+        "incomplete_match_value_fields": [],
         "source_properties": []
       }
     },
@@ -414,8 +414,26 @@
         "email_match_values": ["alice.saml@example.test"],
         "scoped_exact_match_values": ["alice.saml@example.test"],
         "incomplete_match_value_fields": [],
-        "source_properties": ["source.login"]
+        "source_properties": ["appuser.userName"]
       }
+    },
+    {
+      "name": "email_shaped_application_user_name_differs_from_login",
+      "source_profile": {"login": "alice@example.test", "email": "alice.mail@example.test"},
+      "application_user": {"credentials": {"userName": "alice.app@example.test"}},
+      "claim_mappings": [
+        {"id": "okta:saml:claim-mapping:0oa_saml:0", "app_id": "0oa_saml", "claim_name": "NameID", "mapping_type": "name_id", "claim_type": "name_id", "format": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified", "mapping_origin": "application_user_name", "source_property": "source.login", "expression": "${source.login}"}
+      ],
+      "expected": {"match_values": ["alice.app@example.test"], "email_match_values": [], "scoped_exact_match_values": ["alice.app@example.test"], "incomplete_match_value_fields": [], "source_properties": ["appuser.userName"]}
+    },
+    {
+      "name": "no_application_user_name_is_incomplete_without_a_second_choice",
+      "source_profile": {"login": "alice@example.test", "email": "alice.mail@example.test"},
+      "application_user": {"credentials": {"userName": " "}},
+      "claim_mappings": [
+        {"id": "okta:saml:claim-mapping:0oa_saml:0", "app_id": "0oa_saml", "claim_name": "NameID", "mapping_type": "name_id", "claim_type": "name_id", "format": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified", "mapping_origin": "application_user_name", "source_property": "source.login", "expression": "${source.login}"}
+      ],
+      "expected": {"match_values": [], "email_match_values": [], "scoped_exact_match_values": [], "incomplete_match_value_fields": ["scoped_exact_match_values"], "source_properties": []}
     }
   ]
 }
