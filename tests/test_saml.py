@@ -731,8 +731,8 @@ def test_inbound_and_outbound_route_assets_have_distinct_conversion_names():
         ),
         # The catalog fills in an application type that has none configured.
         ("slack", None, PERSISTENT_NAME_ID_FORMAT, "oin_catalog"),
-        # No catalog entry: the format is not known.
-        ("custom_saml", None, None, "not_known"),
+        # No catalog entry: the format is unknown, and it is not a SAML URI.
+        ("custom_saml", None, "unknown", "unknown"),
     ],
 )
 def test_name_id_format_comes_from_the_configuration_then_the_catalog(

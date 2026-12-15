@@ -56,10 +56,15 @@ EMAIL_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
 UNSPECIFIED_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
 TRANSIENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 PERSISTENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+# The format is not known: Okta's API does not return the default of an
+# application type, and the OIN catalog has no entry for it
+# (SpecterOps/saml-og-research#271). The value is deliberately not a SAML URI,
+# so no SAML rule or reader mistakes it for a format that Okta sent.
+UNKNOWN_NAME_ID_FORMAT = "unknown"
 # Where the NameID Format of a claim mapping comes from.
 NAME_ID_FORMAT_CONFIGURED = "okta_configured"
 NAME_ID_FORMAT_OIN_CATALOG = "oin_catalog"
-NAME_ID_FORMAT_NOT_KNOWN = "not_known"
+NAME_ID_FORMAT_UNKNOWN = UNKNOWN_NAME_ID_FORMAT
 # Why an eligibility edge marks a value family incomplete. The first that applies wins.
 CLAIM_MAPPINGS_UNAVAILABLE = "okta_claim_mappings_unavailable"
 SOURCE_USER_UNAVAILABLE = "okta_source_user_unavailable"
@@ -1396,22 +1401,21 @@ def saml_federation_provider_row(application) -> dict[str, Any] | None:
     }
 
 
-def _name_id_format(
-    app_name: Any, configured_format: str | None
-) -> tuple[str | None, str]:
+def _name_id_format(app_name: Any, configured_format: str | None) -> tuple[str, str]:
     """Return the NameID Format of an application and where it comes from.
 
     A configured `subjectNameIdFormat` wins. Okta's API returns none for an
     application that has none, yet Okta still sends the default of the
     application type, which the OIN catalog records. With no catalog entry the
-    format is not known, and the row has no format.
+    format is `unknown`. Every other read of the format treats `unknown` like an
+    `unspecified` format: it matches none of the format checks.
     """
 
     if configured_format:
         return configured_format, NAME_ID_FORMAT_CONFIGURED
     if catalog_format := default_name_id_format(app_name):
         return catalog_format, NAME_ID_FORMAT_OIN_CATALOG
-    return None, NAME_ID_FORMAT_NOT_KNOWN
+    return UNKNOWN_NAME_ID_FORMAT, NAME_ID_FORMAT_UNKNOWN
 
 
 def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:

@@ -189,8 +189,8 @@ in 12 of 12 readbacks of applications that had none configured
 a format, and the format depends on the application type. The catalog in
 `src/openhound_okta/oin_routes/catalog.py` records it. The collector uses the
 catalog format only when `subjectNameIdFormat` is empty. An application type
-with no entry has a format that is not known. The claim mapping node shows the
-source in `okta_name_id_format_source`; see "The NameID Format" in
+with no entry has the format `unknown`, a literal value that is not a SAML URI.
+The claim mapping node shows the source in `okta_name_id_format_source`; see "The NameID Format" in
 [SAML nodes and edges](saml.md#the-nameid-format).
 
 The review date of each entry is 2026-12-15, the date of the newest evidence.
@@ -248,7 +248,11 @@ Gaps:
 - No capture exists for a custom SAML application with no configured format.
   Okta refused the create call with HTTP 400 (`E0000001`). The call left out the
   format and the template, so the cause is not known. Such an application, and
-  any OIN type that is not in the table, has a format that is not known. The
+  any OIN type that is not in the table, gets the format `unknown`. In the saved
+  Preview1 and Preview2 collections, these types get it: `githubcloud`,
+  `githubenterprisemanageduser`, `ghecenterprisesaml`, `amazon_aws_sso`, `asana`,
+  `jamfsoftwareserver`, `okta_org2org`, `five9plusadapterforservicenow`, and
+  `scim2testapp_basic`. The
   Okta page above says "Use the default (Unspecified) if the app documentation
   doesn't explicitly specify a format." That is advice for the person who sets up
   an application. It is no evidence of what Okta sent, so the catalog does not use

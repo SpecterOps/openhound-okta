@@ -501,11 +501,7 @@ class SamlClaimMapping(SamlAsset):
             if shadow
             else None
         )
-        # The row has no format when the format is not known, and an older
-        # collector can leave it out. The library needs an effective NameID
-        # Format and has no way to say "not known". Until it has one, the
-        # omitted-format default stands in and `okta_name_id_format_source`
-        # says that the format is not known.
+        # A row of an older collector can lack the format. Omitted means unspecified.
         format_ = self.format or UNSPECIFIED_NAME_ID_FORMAT
         name_format = self.name_format or UNSPECIFIED_ATTRIBUTE_NAME_FORMAT
         fact = ClaimMappingFact(
