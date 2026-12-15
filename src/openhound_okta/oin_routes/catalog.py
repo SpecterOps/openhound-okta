@@ -1,5 +1,6 @@
 from openhound_okta.app_names import AppName
 
+from .contract import NameIdFormatDefault
 from .declarative import RouteCondition, RouteProfile, RouteTemplate, RouteVariable
 from .validators import (
     github_slug,
@@ -284,5 +285,73 @@ OIN_ROUTE_PROFILES = (
             "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0063256",
         ),
         evidence_reviewed_at="2026-08-13",
+    ),
+)
+
+
+_GTR_2040 = (
+    "https://github.com/SpecterOps/GlobalTechRange/issues/2040#issuecomment-7722846605"
+)
+_NAME_ID_EVIDENCE_PAGE = "docs/saml-oin-route-evidence.md#nameid-format-defaults"
+
+# The NameID Format that Okta sends when `subjectNameIdFormat` is empty. The Okta
+# API returns no such format, so only an observed sign-in gives it. An
+# application type with no entry has a format that is not known. Each entry
+# lists its evidence, and the evidence page lists the tenants and the gaps.
+OIN_NAME_ID_FORMAT_DEFAULTS = (
+    NameIdFormatDefault(
+        app_key=AppName.AWS_ACCOUNT_FEDERATION,
+        name_id_format="urn:oasis:names:tc:SAML:2.0:nameid-format:unspecified",
+        evidence_references=(
+            "https://github.com/SpecterOps/GlobalTechRange/issues/1914",
+            "https://github.com/SpecterOps/GlobalTechRange/issues/1947",
+            _GTR_2040,
+            _NAME_ID_EVIDENCE_PAGE,
+        ),
+        evidence_reviewed_at="2026-12-15",
+    ),
+    NameIdFormatDefault(
+        app_key=AppName.PALO_ALTO_GLOBALPROTECT,
+        name_id_format="urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+        evidence_references=(
+            "https://github.com/SpecterOps/GlobalTechRange/issues/1948",
+            _GTR_2040,
+            _NAME_ID_EVIDENCE_PAGE,
+        ),
+        evidence_reviewed_at="2026-12-15",
+    ),
+    NameIdFormatDefault(
+        app_key=AppName.MIRO,
+        name_id_format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+        evidence_references=(
+            "https://github.com/SpecterOps/GlobalTechRange/issues/1948",
+            _GTR_2040,
+            _NAME_ID_EVIDENCE_PAGE,
+        ),
+        evidence_reviewed_at="2026-12-15",
+    ),
+    NameIdFormatDefault(
+        app_key=AppName.SALESFORCE,
+        name_id_format="urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+        evidence_references=(_GTR_2040, _NAME_ID_EVIDENCE_PAGE),
+        evidence_reviewed_at="2026-12-15",
+    ),
+    NameIdFormatDefault(
+        app_key=AppName.SLACK,
+        name_id_format="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+        evidence_references=(_GTR_2040, _NAME_ID_EVIDENCE_PAGE),
+        evidence_reviewed_at="2026-12-15",
+    ),
+    NameIdFormatDefault(
+        app_key=AppName.WORKDAY,
+        name_id_format="urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+        evidence_references=(_GTR_2040, _NAME_ID_EVIDENCE_PAGE),
+        evidence_reviewed_at="2026-12-15",
+    ),
+    NameIdFormatDefault(
+        app_key=AppName.ZOOM,
+        name_id_format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+        evidence_references=(_GTR_2040, _NAME_ID_EVIDENCE_PAGE),
+        evidence_reviewed_at="2026-12-15",
     ),
 )

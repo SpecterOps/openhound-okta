@@ -3,7 +3,7 @@ from dataclasses import fields, replace
 import pytest
 
 from openhound_okta.oin_routes import OinRouteResolution, SamlRouteEvidence
-from openhound_okta.oin_routes.contract import route_resolution
+from openhound_okta.oin_routes.contract import NameIdFormatDefault, route_resolution
 from openhound_okta.oin_routes.declarative import (
     RouteProfile,
     RouteTemplate,
@@ -12,6 +12,7 @@ from openhound_okta.oin_routes.declarative import (
 from openhound_okta.oin_routes.registry import (
     OIN_ROUTE_PROVIDERS,
     OIN_ROUTE_REGISTRY,
+    build_name_id_format_defaults,
     build_registry,
     resolve_oin_routes,
 )
@@ -107,6 +108,19 @@ def test_registry_rejects_duplicate_profile_ids():
                 _multi_route_profile("test_app_two"),
             )
         )
+
+
+def test_name_id_format_defaults_need_evidence_and_one_entry_for_each_app():
+    entry = NameIdFormatDefault(
+        "test_app", "urn:test:format", ("evidence",), "2026-12-15"
+    )
+
+    with pytest.raises(ValueError, match="duplicate OIN NameID Format default"):
+        build_name_id_format_defaults((entry, entry))
+    with pytest.raises(ValueError, match="lacks evidence references"):
+        build_name_id_format_defaults((replace(entry, evidence_references=()),))
+    with pytest.raises(ValueError, match="invalid review date"):
+        build_name_id_format_defaults((replace(entry, evidence_reviewed_at="soon"),))
 
 
 def test_declarative_profile_requires_route_source_provenance():
