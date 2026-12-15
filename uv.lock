@@ -1072,7 +1072,7 @@ wheels = [
 
 [[package]]
 name = "openhound"
-version = "0.6.1"
+version = "0.6.1rc1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alive-progress" },
@@ -1099,9 +1099,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d0/0a/64b344b2903a5a2e249f625bf5c95ad58eff4a19808ee886ba09abbd786e/openhound-0.6.1.tar.gz", hash = "sha256:946873404bcd3fb7f0d7220b1f9b953910d57faecf7a9db3540bcdab25c35ea8", size = 3752618 }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/ce/bbcc40edfd5d313590615616e91655cd787c85e795e31680e40e8387cd6d/openhound-0.6.1rc1.tar.gz", hash = "sha256:b421ebb97d2f80b2d25dbde4c87762caa21642bee525d6d9f0bd5ed39477ff9f", size = 3752659, upload-time = "2026-12-14T21:40:40.142Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/25/9f/98f55216f191ddf39ea70bd2e26edcdbdd1802de0f4be82fd0bfe4c22092/openhound-0.6.1-py3-none-any.whl", hash = "sha256:a071638f051f17d2d3f494a60bd2391274a12bb6a05e93196dce4fbb92b7fc62", size = 134486 },
+    { url = "https://files.pythonhosted.org/packages/ab/d5/fcd7e88198c2e42a18ff26da22792467e3e9c2398a80f8706fea6624c319/openhound-0.6.1rc1-py3-none-any.whl", hash = "sha256:54f04ab7fd00a9fb5feebe4d2deb578a58fe95b49997827bf1a36d3293384dba", size = 134520, upload-time = "2026-12-14T21:40:39.003Z" },
 ]
 
 [[package]]
@@ -1133,11 +1133,11 @@ requires-dist = [
     { name = "cryptography", specifier = ">=46.0.5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "joserfc", specifier = ">=1.6.3" },
-    { name = "openhound", specifier = ">=0.6.1" },
+    { name = "openhound", specifier = ">=0.6.1rc1" },
 ]
 
 [package.metadata.requires-dev]
-container = [{ name = "openhound", specifier = ">=0.6.1" }]
+container = [{ name = "openhound", specifier = ">=0.6.1rc1" }]
 dev = [
     { name = "mypy", specifier = ">=1.19.1" },
     { name = "pre-commit", specifier = ">=4.5.1" },
