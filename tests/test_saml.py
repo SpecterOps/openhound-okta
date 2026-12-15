@@ -761,7 +761,7 @@ def test_saml_claim_mapping_uses_typed_application_username_template():
 
     assert rows[0]["claim_name"] == "NameID"
     assert rows[0]["expression"] == "${source.login}"
-    assert rows[0]["source_property"] == "source.login"
+    assert rows[0]["source_property"] == "appuser.userName"
 
 
 def test_group_claim_mapping_keeps_raw_statement_without_fake_source_property():
@@ -851,15 +851,17 @@ def test_shadow_claim_mapping_declares_only_an_exact_native_projection():
 
 
 @pytest.mark.parametrize(
-    ("source_property", "expression"),
+    ("source_property", "expression", "mapping_origin"),
     [
-        ("appuser.userName", "appuser.userName"),
-        ("source.login", "String.toLowerCase(source.login)"),
-        ("source.login", "user.login"),
+        ("appuser.userName", "appuser.userName", None),
+        ("source.login", "String.toLowerCase(source.login)", None),
+        ("source.login", "user.login", None),
+        ("source.login", "${source.login}", "application_user_name"),
+        ("user.userName", "${user.userName}", "subject_name_id"),
     ],
 )
 def test_claim_projection_rejects_unapproved_or_ambiguous_sources(
-    source_property, expression
+    source_property, expression, mapping_origin
 ):
     assert (
         saml_claim_projection(
@@ -867,6 +869,7 @@ def test_claim_projection_rejects_unapproved_or_ambiguous_sources(
             expression=expression,
             claim_type="name_id",
             name_id_format=EMAIL_NAME_ID_FORMAT,
+            mapping_origin=mapping_origin,
         )
         is None
     )
@@ -1649,9 +1652,12 @@ def test_source_login_email_normalization_fixture() -> None:
     fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
 
     for case in fixture["cases"]:
+        # Unless a case says otherwise, Okta built the application user name
+        # from the profile login (the template `${source.login}`).
+        login = (case.get("source_profile") or {}).get("login")
         app_user = _application_user(
             app_status="ACTIVE",
-            **case.get("application_user", {}),
+            **{"credentials": {"userName": login}, **case.get("application_user", {})},
         )
         app_user._lookup = _SamlLookup(
             status="ACTIVE",

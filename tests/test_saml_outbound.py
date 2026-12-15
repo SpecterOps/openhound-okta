@@ -222,6 +222,43 @@ def test_an_eligibility_edge_without_values_is_not_logged_for_each_assignment(
     assert "match_values_empty" not in caplog.text
 
 
+def test_an_assignment_without_an_application_user_name_is_incomplete_and_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app_user = _application_user(app_status="ACTIVE", credentials={})
+    app_user._lookup = _SamlLookup(
+        status="ACTIVE",
+        claim_mappings=(_claim_mapping(0, mapping_origin="application_user_name"),),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        edges = list(app_user.edges)
+
+    eligible = next(e for e in edges if e.kind == ek.SAML_ELIGIBLE_FOR)
+    assert eligible.properties.match_values == []
+    reason = "okta_application_user_name_unavailable"
+    assert eligible.properties.incomplete_reason == reason
+    assert f"reason={reason} kind=Okta_User" in caplog.text
+
+
+def test_a_user_username_name_id_gives_one_eligibility_value_and_no_claim_value():
+    app_user = _application_user(app_status="ACTIVE")
+    app_user._lookup = _SamlLookup(
+        status="ACTIVE",
+        claim_mappings=(
+            _claim_mapping(
+                0, mapping_origin="subject_name_id", expression="${user.userName}"
+            ),
+        ),
+    )
+
+    edges = list(app_user.edges)
+
+    eligible = next(e for e in edges if e.kind == ek.SAML_ELIGIBLE_FOR)
+    assert eligible.properties.match_values == ["alice.saml@example.test"]
+    assert ek.SAML_HAS_CLAIM_VALUE not in [e.kind for e in edges]
+
+
 def _grants(edges: list[dict]) -> list[str]:
     """Return the start IDs of the v0.4 group grants."""
     return [

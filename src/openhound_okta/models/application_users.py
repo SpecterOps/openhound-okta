@@ -21,7 +21,7 @@ from openhound_okta.models.hybrid_auth import (
 )
 from openhound_okta.models.saml import (
     saml_application_assertion_evidence,
-    saml_match_source,
+    saml_name_id_source,
 )
 from openhound_okta.models.saml_outbound import (
     ASSIGNMENT_EDGE_DEFS,
@@ -581,8 +581,8 @@ class ApplicationUser(BaseAsset):
             source_field=(
                 source_properties[0]
                 if len(source_properties) == 1
-                else saml_match_source(
-                    self.app_subject_name_id_template or self.app_user_name_template
+                else saml_name_id_source(
+                    self.app_subject_name_id_template, self.app_user_name_template
                 )
             ),
             evidence=evidence,

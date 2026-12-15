@@ -55,11 +55,14 @@ from openhound_okta.kinds import nodes as nk
 from openhound_okta.lookup import OktaLookup
 from openhound_okta.main import app
 from openhound_okta.models.saml import (
+    APPLICATION_USER_NAME_SOURCE,
+    APPLICATION_USER_NAME_UNAVAILABLE,
     ASSERTION_VALUE_UNRESOLVED,
     CLAIM_MAPPINGS_UNAVAILABLE,
     SOURCE_USER_UNAVAILABLE,
     UNSPECIFIED_ATTRIBUTE_NAME_FORMAT,
     UNSPECIFIED_NAME_ID_FORMAT,
+    reads_application_user_name,
     saml_claim_projection,
 )
 from openhound_okta.models.saml_common import (
@@ -115,6 +118,10 @@ _ELIGIBILITY_FAMILIES = (
 )
 _ELIGIBILITY_LISTS = ("match_values", "unsafe_match_values", *_ELIGIBILITY_FAMILIES)
 _CLAIM_VALUE_LISTS = ("match_values", "canonical_match_values", "unsafe_match_values")
+# Causes that belong to one assignment. The log has one line for each.
+_LOGGED_ELIGIBILITY_REASONS = frozenset(
+    {SOURCE_USER_UNAVAILABLE, APPLICATION_USER_NAME_UNAVAILABLE}
+)
 
 
 def log_warning(warning: BuildWarning) -> None:
@@ -487,6 +494,7 @@ class SamlClaimMapping(SamlAsset):
                 expression=self.expression,
                 claim_type=self.claim_type,
                 name_id_format=self.format,
+                mapping_origin=self.mapping_origin,
             )
             if shadow
             else None
@@ -510,7 +518,11 @@ class SamlClaimMapping(SamlAsset):
                 if is_name_id
                 else (self.name_format_was_omitted or not self.name_format)
             ),
-            source_field=self.source_property,
+            source_field=(
+                APPLICATION_USER_NAME_SOURCE
+                if reads_application_user_name(self.mapping_origin, self.expression)
+                else self.source_property
+            ),
             summary=f"{self.claim_name} claim of {self.app_label}",
             # Same text as the provider node name, so the title names that provider.
             provider_label=provider_title(self.app_label, self.app_name),
@@ -618,10 +630,10 @@ def outbound_assignment_edges(
     principal = OktaOwnedEdgePath(value=user_id, match_by="id")
     eligibility = _eligibility_fact(principal, evidence, source_field, scope)
     claims = [_claim_value_fact(principal, value) for value in evidence["claim_values"]]
-    if eligibility.incomplete_reason == SOURCE_USER_UNAVAILABLE:
+    if (reason := eligibility.incomplete_reason) in _LOGGED_ELIGIBILITY_REASONS:
         log_omitted_fact(
             logger,
-            reason=SOURCE_USER_UNAVAILABLE,
+            reason=reason,
             object_kind=nk.USER,
             object_id=user_id,
         )

@@ -56,11 +56,19 @@ PERSISTENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:persisten
 CLAIM_MAPPINGS_UNAVAILABLE = "okta_claim_mappings_unavailable"
 SOURCE_USER_UNAVAILABLE = "okta_source_user_unavailable"
 ASSERTION_VALUE_UNRESOLVED = "okta_assertion_value_unresolved"
+APPLICATION_USER_NAME_UNAVAILABLE = "okta_application_user_name_unavailable"
 ELIGIBILITY_REASONS = (
     CLAIM_MAPPINGS_UNAVAILABLE,
     SOURCE_USER_UNAVAILABLE,
+    APPLICATION_USER_NAME_UNAVAILABLE,
     ASSERTION_VALUE_UNRESOLVED,
 )
+SUBJECT_NAME_ID_ORIGIN = "subject_name_id"
+APPLICATION_USER_NAME_ORIGIN = "application_user_name"
+# The application user name of an assignment (`credentials.userName`). Okta's
+# expression language calls it `appuser.userName`.
+APPLICATION_USER_NAME_FIELD = ("appuser", "userName")
+APPLICATION_USER_NAME_SOURCE = "appuser.userName"
 # A claim value whose group tests cannot be proven for this user.
 GROUP_MEMBERSHIP_UNPROVEN = "okta_group_membership_unproven"
 UNSPECIFIED_ATTRIBUTE_NAME_FORMAT = (
@@ -411,25 +419,6 @@ def _template_field(template: str | None) -> str | None:
     return value
 
 
-def _application_user_value(template: str | None, application_user: Any) -> str | None:
-    field = _template_field(template)
-    credentials = getattr(application_user, "credentials", None)
-    profile = getattr(application_user, "profile", None)
-    username = _field_value(credentials, "username") if credentials else None
-
-    if not field:
-        return username
-    if field in {"appuser.userName", "source.login", "user.login"}:
-        return username or _profile_value(profile, "login")
-    if field in {"source.email", "user.email"}:
-        return _profile_value(profile, "email")
-    if field in {"source.firstName", "user.firstName"}:
-        return _profile_value(profile, "first_name")
-    if field in {"source.lastName", "user.lastName"}:
-        return _profile_value(profile, "last_name")
-    return None
-
-
 _DIRECT_PROFILE_EXPRESSION = re.compile(
     r"^(source|user|appuser)\.([A-Za-z_][A-Za-z0-9_]*)$"
 )
@@ -507,21 +496,61 @@ def _direct_profile_field(expression: Any) -> tuple[str, str] | None:
     return match.group(1), match.group(2)
 
 
+def reads_application_user_name(origin: str | None, expression: Any) -> bool:
+    """Tell whether a NameID mapping gives the application user name of the assignment.
+
+    Okta sends `credentials.userName` of the assignment when the application has
+    no `subjectNameIdTemplate`; the user name template only says how Okta built
+    that name. `${user.userName}` in a `subjectNameIdTemplate` names the same
+    value. It is not a field of the Okta user profile.
+    """
+
+    if origin == APPLICATION_USER_NAME_ORIGIN:
+        return True
+    field = _direct_profile_field(expression)
+    return (
+        origin == SUBJECT_NAME_ID_ORIGIN
+        and field is not None
+        and field[0] in {"user", "appuser"}
+        and field[1].casefold() == "username"
+    )
+
+
+def saml_name_id_source(
+    subject_template: str | None, user_name_template: str | None
+) -> str | None:
+    """Return the source field of the NameID that the two templates of an application give."""
+
+    subject = _clean(subject_template)
+    origin = SUBJECT_NAME_ID_ORIGIN if subject else APPLICATION_USER_NAME_ORIGIN
+    expression = subject or _clean(user_name_template)
+    if expression is None:
+        return None
+    if reads_application_user_name(origin, expression):
+        return APPLICATION_USER_NAME_SOURCE
+    return saml_match_source(expression)
+
+
 def saml_claim_projection(
     *,
     source_property: str | None,
     expression: str | None,
     claim_type: str,
     name_id_format: str | None,
+    mapping_origin: str | None = None,
 ) -> ClaimProjection | None:
     """Return an exact v0.4 native-property projection, if one is approved.
 
     The producer intentionally accepts only direct source/user expressions that
     match the source property already emitted on the normalized claim mapping.
     Transforms, appuser values, and ambiguous source declarations retain v0.3
-    behavior and produce no v0.4 projection declaration.
+    behavior and produce no v0.4 projection declaration. So does a NameID that
+    is the application user name of the assignment: the contract projects
+    properties of the user node only, and no tuple reads the assignment.
     """
 
+    if reads_application_user_name(mapping_origin, expression):
+        return None
     direct_field = _direct_profile_field(expression)
     if direct_field is None:
         return None
@@ -616,14 +645,6 @@ def _application_user_direct_values(
 
     if source_profile is not _MISSING:
         return _source_exact_values(_profile_field(source_profile, field_name))
-
-    # Legacy collections did not expose the source-user lookup. Preserve their
-    # resolved application username for the common source.login template.
-    if field_name.casefold() == "login" and credentials is not None:
-        username = getattr(credentials, "username", _MISSING)
-        values = _source_exact_values(username)
-        if values:
-            return values
     return _source_exact_values(_profile_field(profile, field_name))
 
 
@@ -632,12 +653,15 @@ def _source_login_email_values(
     values: list[str],
     source_profile: Any,
 ) -> list[str]:
-    if (
-        source_profile is _MISSING
-        or direct_field is None
-        or direct_field[0] != "source"
-        or direct_field[1].casefold() != "login"
-    ):
+    """Email-shaped NameID values of a `source.login` or application user name field."""
+
+    is_source_login = (
+        source_profile is not _MISSING
+        and direct_field is not None
+        and direct_field[0] == "source"
+        and direct_field[1].casefold() == "login"
+    )
+    if direct_field != APPLICATION_USER_NAME_FIELD and not is_source_login:
         return []
 
     result: list[str] = []
@@ -667,7 +691,7 @@ def _claim_family(mapping: Any, direct_field: tuple[str, str] | None) -> str:
             return "email_match_values"
         if name_id_format == PERSISTENT_NAME_ID_FORMAT:
             return "scoped_exact_match_values"
-        if _mapping_get(mapping, "mapping_origin") == "application_user_name":
+        if direct_field == APPLICATION_USER_NAME_FIELD:
             return "scoped_exact_match_values"
         if direct_field:
             field_name = direct_field[1].casefold()
@@ -767,6 +791,13 @@ def saml_application_assertion_evidence(
         expression = _mapping_get(mapping, "expression")
         direct_field = _direct_profile_field(expression)
         declared_source = _mapping_get(mapping, "source_property")
+        application_user_name = reads_application_user_name(origin, expression)
+        if application_user_name:
+            # The value is the application user name of this assignment. The
+            # template (a profile field or a function) says how Okta built it,
+            # not where to read it, and a saved row can hold a stale source.
+            direct_field = APPLICATION_USER_NAME_FIELD
+            declared_source = None
         declared_direct = (
             _direct_profile_field(declared_source) if declared_source else direct_field
         )
@@ -806,11 +837,14 @@ def saml_application_assertion_evidence(
             ]
             if not resolvable or len(canonical_values) != len(values) or not values:
                 incomplete_fields.add(family)
-                reasons.add(
-                    SOURCE_USER_UNAVAILABLE
-                    if source_profile is None
-                    else ASSERTION_VALUE_UNRESOLVED
-                )
+                if application_user_name:
+                    reasons.add(APPLICATION_USER_NAME_UNAVAILABLE)
+                else:
+                    reasons.add(
+                        SOURCE_USER_UNAVAILABLE
+                        if source_profile is None
+                        else ASSERTION_VALUE_UNRESOLVED
+                    )
             evidence["match_values"].extend(values)
             evidence[family].extend(canonical_values)
             evidence["email_match_values"].extend(source_login_email_values)
@@ -1340,11 +1374,13 @@ def saml_claim_mapping_rows(application) -> list[dict[str, Any]]:
                 "claim_name": "NameID",
                 "mapping_type": "name_id",
                 "mapping_origin": (
-                    "subject_name_id" if subject_template else "application_user_name"
+                    SUBJECT_NAME_ID_ORIGIN
+                    if subject_template
+                    else APPLICATION_USER_NAME_ORIGIN
                 ),
                 "claim_type": "name_id",
-                "source_property": saml_match_source(
-                    subject_template or user_name_template
+                "source_property": saml_name_id_source(
+                    subject_template, user_name_template
                 ),
                 "expression": subject_template or user_name_template,
                 "name_id_format": native_format,
