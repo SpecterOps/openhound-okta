@@ -11,7 +11,8 @@ provider rows. It runs `openhound preprocess okta` and
 `openhound convert okta` for each tenant. The test does not collect data from
 Okta. Each baseline keeps every node, edge, and property from conversion.
 The test sorts whole records, combines the output files, and removes the
-converter's run timestamp, `last_seen`.
+converter's run timestamp, `last_seen`. It also removes the edge property
+`traversable`, because OpenHound core 0.6 and later removes it from edges.
 
 ## Coverage
 
