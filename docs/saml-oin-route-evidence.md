@@ -181,6 +181,80 @@ document standard ACS `https://miro.com/sso/saml` and entity
 Complete custom values are preserved only when both are clean HTTPS Miro URLs;
 partial, malformed, or non-Miro values fail closed.
 
+## NameID Format defaults
+
+The Okta API returns no default NameID Format. `subjectNameIdFormat` was absent
+in 12 of 12 readbacks of applications that had none configured
+(`SpecterOps/GlobalTechRange#2040`, Okta Preview2, 2026-12-15). Okta still sends
+a format, and the format depends on the application type. The catalog in
+`src/openhound_okta/oin_routes/catalog.py` records it. The collector uses the
+catalog format only when `subjectNameIdFormat` is empty. An application type
+with no entry has a format that is not known. The claim mapping node shows the
+source in `okta_name_id_format_source`; see "The NameID Format" in
+[SAML nodes and edges](saml.md#the-nameid-format).
+
+The review date of each entry is 2026-12-15, the date of the newest evidence.
+Okta can change the default of an application type, so the date shows the age of
+the evidence. The graph shows no mark that a sign-in proved a format.
+
+| Application type | Format that Okta sent | Evidence | Tenants | Cases |
+| --- | --- | --- | --- | --- |
+| `amazon_aws` | `urn:oasis:names:tc:SAML:2.0:nameid-format:unspecified` | `SpecterOps/GlobalTechRange#1914` (Preview2, 2026-12-11), `#1947` (Preview1, 2026-12-11), `#2040` (Preview2, 2026-12-15) | 2 | 8 (5, 2, and 1) |
+| `panw_globalprotect` | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` | `#1948` cases A and D (Preview1, 2026-12-14), `#2040` (Preview2) | 2 | 3 |
+| `realtime_board` (Miro) | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | `#1948` case B (Preview1, 2026-12-14), `#2040` (Preview2) | 2 | 2 |
+| `salesforce` | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` | `#2040` (Preview2) | 1 | 5 variants |
+| `slack` | `urn:oasis:names:tc:SAML:2.0:nameid-format:persistent` | `#2040` (Preview2) | 1 | 2 variants |
+| `workday` | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` | `#2040` (Preview2) | 1 | 1 |
+| `zoomus` | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | `#2040` (Preview2) | 1 | 1 |
+
+The `#2040` result is the
+[comment of 2026-12-15](https://github.com/SpecterOps/GlobalTechRange/issues/2040#issuecomment-7722846605).
+For `amazon_aws` in Preview1, the application of `#1947` has no
+`subjectNameIdFormat` in the saved Preview1 collection, and its sign-ins sent the
+2.0 `unspecified` URI. SAML Core 2.0, section 8.3.1 gives the 1.1 `unspecified`
+URI. This change did not find the 2.0 `unspecified` URI that `amazon_aws` sends
+in that section. The collector keeps each URI as Okta sent it.
+
+Effect on the NameID value:
+
+- The Okta Help Center page
+  [Application Integration Wizard SAML field reference](https://help.okta.com/en-us/content/topics/apps/aiw-saml-reference.htm),
+  read 2026-12-15, says that the Name ID format is "The username format to send
+  in the SAML Response." The format does not change the value. Miro sent the
+  application user name `tzielinski-workshops` with the `emailAddress` format
+  (`#1948` case B). The page does not say which value Okta sends for
+  `persistent`.
+- `emailAddress` (SAML Core 2.0, section 8.3.2) puts the value in
+  `email_match_values` for any value, with no test of its shape. Miro and Zoom
+  applications with no configured format now follow this rule. The question
+  whether such a value is an email address is open in
+  `SpecterOps/saml-og-research#273`.
+- `persistent` (SAML Core 2.0, section 8.3.7) puts the value in
+  `scoped_exact_match_values`. The collector states the application user name as
+  that value, as it does for a configured `persistent` format.
+
+Gaps:
+
+- Four types (`salesforce`, `slack`, `workday`, `zoomus`) come from one tenant.
+- No sign-in of a Slack application checked the NameID value. The lab recorded
+  the format and, for `emailAddress`, only whether the value has that form. The
+  application user name as the `persistent` value rests on the Okta page above
+  and on the cases of the other formats, not on a Slack capture.
+- The lab did not check the value form for `amazon_aws`, `panw_globalprotect`,
+  `salesforce`, `slack`, and `workday`.
+- No capture exists for a custom SAML application with no configured format.
+  Okta refused the create call with HTTP 400 (`E0000001`). The call left out the
+  format and the template, so the cause is not known. Such an application, and
+  any OIN type that is not in the table, has a format that is not known. The
+  Okta page above says "Use the default (Unspecified) if the app documentation
+  doesn't explicitly specify a format." That is advice for the person who sets up
+  an application. It is no evidence of what Okta sent, so the catalog does not use
+  it.
+- The five Salesforce variants are `salesforce-government-standard`,
+  `salesforce-production-community`, `salesforce-production-portal`,
+  `salesforce-production-standard`, and `salesforce-sandbox-standard`. Okta
+  sent the same format in each.
+
 ## Application-setting graph contract
 
 Equivalent Okta spellings are normalized to canonical graph property names.
