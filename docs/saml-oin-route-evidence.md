@@ -223,7 +223,8 @@ Effect on the NameID value:
   in the SAML Response." The format does not change the value. Miro sent the
   application user name `tzielinski-workshops` with the `emailAddress` format
   (`#1948` case B). The page does not say which value Okta sends for
-  `persistent`.
+  `persistent`. `SpecterOps/GlobalTechRange#2056` measured it (see "The NameID
+  value by application type").
 - `emailAddress` (SAML Core 2.0, section 8.3.2) puts the value in
   `email_match_values` for any value, with no test of its shape, when someone
   configured it. The Miro and Zoom entries do not do this. The claim mapping
@@ -234,15 +235,33 @@ Effect on the NameID value:
   `SpecterOps/saml-og-research#273`.
 - `persistent` (SAML Core 2.0, section 8.3.7) puts the value in
   `scoped_exact_match_values`. The collector states the application user name as
-  that value, as it does for a configured `persistent` format.
+  that value, as it does for a configured `persistent` format. The two Slack
+  captures of `#2056` show that Okta sends that value.
+
+The NameID value by application type:
+
+`SpecterOps/GlobalTechRange#2056` (Okta Preview2, 2026-12-15, OIN lab
+`d41ba76`) ran each of the seven application types in two sweeps of eight cases
+(two for `slack`). The lab recorded which known value of the temporary user is
+equal to the NameID. It did not keep the value.
+
+| Scenario | Assignment | Stored application user name | NameID |
+| --- | --- | --- | --- |
+| `default` | No user name on the assignment | Equal to the profile login in 8 of 8 cases. The login and the email of the user were different. | Equal to the stored application user name in 8 of 8 cases |
+| `explicit` | A user name that differs from the login and the email | Equal to the value that the lab sent in 8 of 8 cases | Equal to the stored application user name in 8 of 8 cases |
+
+The NameID Format of each case was the same in the two scenarios and the same as
+in `#2040`. The result is one tenant and one run for each case and scenario. The
+`default` row is the result for the default user name template of these
+application types. An application with a different user name template can store
+a different value.
 
 Gaps:
 
 - Four types (`salesforce`, `slack`, `workday`, `zoomus`) come from one tenant.
-- No sign-in of a Slack application checked the NameID value. The lab recorded
-  the format and, for `emailAddress`, only whether the value has that form. The
-  application user name as the `persistent` value rests on the Okta page above
-  and on the cases of the other formats, not on a Slack capture.
+- The NameID value of each type comes from one tenant and one run for each
+  scenario (`#2056`). No capture covers an application with a user name template
+  that is not the default of its type.
 - The lab did not check the value form for `amazon_aws`, `panw_globalprotect`,
   `salesforce`, `slack`, and `workday`.
 - No capture exists for a custom SAML application with no configured format.
