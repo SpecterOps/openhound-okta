@@ -154,7 +154,7 @@ def test_provider_and_claim_mapping_titles_use_one_label(
     assert names == [f"{title}:NameID"]
 
 
-def test_unknown_name_id_format_is_written_as_the_omitted_default_with_its_source(
+def test_unknown_name_id_format_is_written_as_unknown_and_marked_omitted(
     tmp_path: Path,
 ) -> None:
     sign_on = {"subjectNameIdTemplate": "${source.login}"}
@@ -164,9 +164,9 @@ def test_unknown_name_id_format_is_written_as_the_omitted_default_with_its_sourc
 
     (mapping,) = [n for n in nodes if "SAML_ClaimMapping" in n["kinds"]]
     properties = mapping["properties"]
-    assert properties["format"].endswith("1.1:nameid-format:unspecified")
+    assert properties["format"] == "unknown"
     assert properties["format_was_omitted"] is True
-    assert properties["okta_name_id_format_source"] == "not_known"
+    assert properties["okta_name_id_format_source"] == "unknown"
 
 
 def test_provider_names_the_facts_that_it_omits(

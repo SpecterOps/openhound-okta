@@ -260,7 +260,7 @@ The NameID Format decides where the value goes:
 
 | NameID Format | Where the value goes | Missing or blank value |
 | --- | --- | --- |
-| `unspecified` (or not known) | `match_values` and `scoped_exact_match_values`. Also `email_match_values` when the email rule below applies. | `scoped_exact_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
+| `unspecified` (or `unknown`) | `match_values` and `scoped_exact_match_values`. Also `email_match_values` when the email rule below applies. | `scoped_exact_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
 | `persistent` | `match_values` and `scoped_exact_match_values` | The same as `unspecified` |
 | `emailAddress`, configured | `match_values` and `email_match_values`. The email value is in lower case, for any value, with no test of its shape. | `email_match_values` is incomplete with the reason `okta_application_user_name_unavailable`. The log has one line. |
 | `transient` | `match_values` and `unsafe_match_values`. The `SAML_HasClaimValue` edge keeps the value as unsafe evidence. | No mark on the `SAML_EligibleFor` edge and no log line. The `SAML_HasClaimValue` edge is incomplete, with no reason. |
@@ -335,7 +335,7 @@ type. The collector takes the format in this order:
 | --- | --- | --- |
 | `subjectNameIdFormat` is set | The configured format. `format_was_omitted` is false. | `okta_configured` |
 | It is empty, and the OIN catalog has a default for the application type | The catalog format. `format_was_omitted` is true. | `oin_catalog` |
-| It is empty, and the catalog has no entry (a custom application, or an OIN application with no evidence) | Not known. See below. `format_was_omitted` is true. | `not_known` |
+| It is empty, and the catalog has no entry (a custom application, or an OIN application with no evidence) | The literal value `unknown`. See below. `format_was_omitted` is true. | `unknown` |
 
 The catalog is in `src/openhound_okta/oin_routes/catalog.py`. It has seven
 application types, each with its evidence and the date of that evidence. The
@@ -357,15 +357,17 @@ so the format does not show that the value is an email address. The rule for
 such a value is under review in SpecterOps/saml-og-research#273. A configured
 `emailAddress` format keeps the `emailAddress` row.
 
-The library `openhound-saml-producer` has no value for "not known". A NameID
-claim mapping must have a format, and the correlator rejects one without it.
-So a mapping whose format is not known is written with the omitted-format
-default (`urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified`, SAML Core 2.0,
-section 2.2.2, as errata E60 corrects it), with `format_was_omitted` true and
-`okta_name_id_format_source` `not_known`. A reader must read the source
-property to tell this case from a format that Okta sent. A saved collection of
-an earlier version keeps the format that it holds. The collection must run
-again to use the catalog.
+When the format is not known, the `format` property of the claim mapping node is
+the literal text `unknown`. It is not a SAML URI. Okta's API does not return the
+default format of an application type, and the catalog has no entry for it. The
+value is not the SAML 1.1 `unspecified` URI, because Okta did not say that it
+sent that format. `format_was_omitted` is true, and `okta_name_id_format_source`
+is `unknown`. The collector treats `unknown` like `unspecified` for the NameID
+value: it matches none of the `transient`, `persistent`, or `emailAddress`
+checks, so the value goes where the `unspecified` row of the table says. A rule
+that names a SAML format does not match a mapping with the format `unknown`. A
+saved collection of an earlier version keeps the format that it holds. The
+collection must run again to use the catalog.
 
 The `SAML_EligibleFor` edge has `assignment_source` (`direct_assignment` for a
 user assignment, `group_assignment` for a group assignment) and the extra
