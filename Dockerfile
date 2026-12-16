@@ -49,14 +49,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/app/.venv \
     PATH="/app/.venv/bin:${PATH}" \
     LOG_CONTAINER=true \
+    DLT_PROJECT_DIR=/app \
     DESTINATION__BLOODHOUNDENTERPRISE__COLLECTOR_NAME=okta
 
 # The interpreter and the app are owned by root, so the nonroot process can
-# read and run them but cannot modify them. Collection data goes to
-# /tmp/openhound and logs to the runtime user's home directory.
+# read and run them but cannot modify them.
 COPY --from=builder --chown=0:0 /home/nonroot/python /home/nonroot/python
 COPY --from=builder --chown=0:0 /app /app
-WORKDIR /app
+
+# The CLI writes lookup.duckdb, and telemetry its default directory, relative
+# to the working directory, so it must be writable. DLT_PROJECT_DIR keeps the
+# .dlt configuration lookup at /app.
+WORKDIR /var/lib/openhound/work
 
 FROM base AS cli
 ENTRYPOINT ["/app/.venv/bin/python", "-m", "openhound"]

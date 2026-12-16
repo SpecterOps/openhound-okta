@@ -240,10 +240,7 @@ Keep `output_directory` outside the collection raw-data directory. The
 collector rejects an unsafe nested telemetry location so diagnostics cannot be
 discovered, converted, or uploaded as Okta collection data. Each collection
 creates `openhound-okta-<opaque-run-id>.jsonl`; disabling telemetry creates no
-artifact. In the container image the application directory `/app` is
-read-only, so a relative `output_directory` is writable only when the working
-directory is, as in the Docker Compose deployment; otherwise set an absolute
-path on a mounted volume.
+artifact.
 
 Environment variables use the equivalent nested DLT names, such as
 `SOURCES__SOURCE__OKTA__TELEMETRY__ENABLED=true` and

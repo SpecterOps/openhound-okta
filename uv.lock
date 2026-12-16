@@ -1072,7 +1072,7 @@ wheels = [
 
 [[package]]
 name = "openhound"
-version = "0.6.1rc2"
+version = "0.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alive-progress" },
@@ -1099,9 +1099,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/0f/f5b0312f8f08f7cb2358a5ef6adb60640e3bdc6b21c3506737dc06f5328c/openhound-0.6.1rc2.tar.gz", hash = "sha256:5c1a2a309c39a41bca7c0ce3c6b94f828f36c2ffd824cfdbf2527a30be0829fe", size = 3762976, upload-time = "2026-12-15T20:06:33.28Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/c6/5a11055a4ee049d71a6cbb8791098339232f56a80a25df256a156d7c2b17/openhound-0.6.1.tar.gz", hash = "sha256:8d28b9c27edb33ae2b89cf04ceb4da59eb59bb36c53b73abe1e9206fab237705", size = 3774877, upload-time = "2026-12-15T21:16:32.184Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0b/17/611ab2a1df79a00366e437f85c3bfb69da4537aabfd28b944be3d8f94b84/openhound-0.6.1rc2-py3-none-any.whl", hash = "sha256:fc2937517e24d5513e80a4274517cac56cd680bdc6743c657862d278a992b828", size = 138736, upload-time = "2026-12-15T20:06:31.899Z" },
+    { url = "https://files.pythonhosted.org/packages/74/f7/128ce235eb6392a6d91d50266d7a0b41d571310fb6785fb39d50c8f418bb/openhound-0.6.1-py3-none-any.whl", hash = "sha256:9932c4e78b852705c5a0c4f3e30265f6b2a6e697c06e5fb76ef6bb965982a1db", size = 142188, upload-time = "2026-12-15T21:16:31.032Z" },
 ]
 
 [[package]]
@@ -1133,11 +1133,11 @@ requires-dist = [
     { name = "cryptography", specifier = ">=46.0.5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "joserfc", specifier = ">=1.6.3" },
-    { name = "openhound", specifier = ">=0.6.1rc2" },
+    { name = "openhound", specifier = ">=0.6.1" },
 ]
 
 [package.metadata.requires-dev]
-container = [{ name = "openhound", specifier = ">=0.6.1rc2" }]
+container = [{ name = "openhound", specifier = ">=0.6.1" }]
 dev = [
     { name = "mypy", specifier = ">=1.19.1" },
     { name = "pre-commit", specifier = ">=4.5.1" },
