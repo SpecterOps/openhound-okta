@@ -50,6 +50,19 @@ uv downloads the required Python version and creates the virtual environment aut
 uv sync --group dev
 ```
 
+The `pyproject.toml` file excludes the `orjson` package (`exclude-dependencies`), because
+OpenHound 0.6.1 and later replaces it with `meteorjson`. `dlt` still requires `orjson`.
+The `meteorjson-orjson` package gives the import name `orjson`. To make sure that the
+`orjson` package is not installed, run this command. It must fail with `PackageNotFoundError`:
+
+```bash
+uv run python -c "import importlib.metadata as m; m.version('orjson')"
+```
+
+An installation of the built wheel with `pip install` or `uv pip install` does not read this
+setting and installs `orjson` again. Use `uv sync` with the lock file, or exclude `orjson`
+(`uv pip install --excludes <file>`).
+
 ### 5. Enable pre-commit hooks
 
 Enable the repository's pre-commit hooks so lint issues are caught before you push:
