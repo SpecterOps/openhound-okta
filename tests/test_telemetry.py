@@ -3,6 +3,7 @@ import json
 import queue
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import requests
@@ -843,7 +844,11 @@ def test_collect_lifecycle_writes_terminal_summary(
 
     from openhound_okta import source as source_module
 
-    monkeypatch.setattr(source_module, "source", lambda telemetry: object())
+    monkeypatch.setattr(
+        source_module,
+        "source",
+        lambda telemetry: SimpleNamespace(section="source", name="okta"),
+    )
 
     def fake_run(self, source_object, **kwargs):
         if failure:
@@ -904,7 +909,7 @@ def test_collect_settings_telemetry_cannot_fail_collection(
 
     from openhound_okta import source as source_module
 
-    source_object = object()
+    source_object = SimpleNamespace(section="source", name="okta")
     monkeypatch.setattr(source_module, "source", lambda telemetry: source_object)
     monkeypatch.setattr(Collector, "run", lambda self, source, **kwargs: "loaded")
 

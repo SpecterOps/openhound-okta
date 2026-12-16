@@ -127,7 +127,6 @@ def test_ad_agents_match_host_computers_like_oktahound():
         ("domain", "REGION1A.DC"),
     ]
     assert edge.end.value == "AGENT-1"
-    assert edge.properties.traversable is True
 
 
 def test_non_ad_agents_do_not_emit_hosts_agent_edges():

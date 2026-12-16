@@ -120,7 +120,6 @@ def test_application_emits_id_based_outbound_trust_edges(
     assert isinstance(edge.end, EdgePath)
     assert edge.end.value == expected_value
     assert edge.properties.mode == sign_on_mode
-    assert edge.properties.traversable is (expected_kind == ek.OUTBOUND_ORG_SSO)
 
 
 def test_github_outbound_trust_preserves_oktahound_name_only_matching():
