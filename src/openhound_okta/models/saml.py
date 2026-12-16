@@ -10,7 +10,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
 from openhound_saml_producer.account_resolution import render_rule
-from openhound_saml_producer import log_omitted_fact
+from openhound_saml_producer import UNKNOWN_NAME_ID_FORMAT, log_omitted_fact
 from openhound_saml_producer.contract import ConditionTemplate
 from openhound_saml_producer.facts import (
     AccountResolutionCondition,
@@ -56,15 +56,14 @@ EMAIL_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
 UNSPECIFIED_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
 TRANSIENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 PERSISTENT_NAME_ID_FORMAT = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
-# The format is not known: Okta's API does not return the default of an
-# application type, and the OIN catalog has no entry for it
-# (SpecterOps/saml-og-research#271). The value is deliberately not a SAML URI,
-# so no SAML rule or reader mistakes it for a format that Okta sent.
-UNKNOWN_NAME_ID_FORMAT = "unknown"
 # Where the NameID Format of a claim mapping comes from.
 NAME_ID_FORMAT_CONFIGURED = "okta_configured"
 NAME_ID_FORMAT_OIN_CATALOG = "oin_catalog"
-NAME_ID_FORMAT_UNKNOWN = UNKNOWN_NAME_ID_FORMAT
+# The format is `UNKNOWN_NAME_ID_FORMAT` of the library: Okta's API does not
+# return the default of an application type, and the OIN catalog has no entry
+# for it (SpecterOps/saml-og-research#271). The library accepts that value only
+# with `format_was_omitted` true.
+NAME_ID_FORMAT_UNKNOWN = "unknown"
 # Why an eligibility edge marks a value family incomplete. The first that applies wins.
 CLAIM_MAPPINGS_UNAVAILABLE = "okta_claim_mappings_unavailable"
 SOURCE_USER_UNAVAILABLE = "okta_source_user_unavailable"
