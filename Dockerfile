@@ -39,6 +39,8 @@ WORKDIR /app
 RUN ["uv", "run", "--no-project", "python", "-c", "import os, sys; os.environ.get('COLLECTOR_VERSION') or sys.exit('The COLLECTOR_VERSION build argument is required')"]
 RUN --mount=type=cache,target=/home/nonroot/.cache/uv,uid=65532,gid=65532 \
     ["uv", "sync", "--no-dev", "--group", "container", "--frozen", "--no-editable"]
+# The default log directory. It is the only path below /app that the runtime user can write.
+RUN ["/app/.venv/bin/python", "-c", "from pathlib import Path; Path('/app/logs').mkdir()"]
 
 FROM runtime-base AS base
 
@@ -50,10 +52,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     RUNTIME__LOG_PATH=/app/logs \
     DESTINATION__BLOODHOUNDENTERPRISE__COLLECTOR_NAME=okta
 
-# The interpreter is owned by root, so the runtime user can run but not change it.
-# /app stays writable for the runtime user, as before: the default log path is below it.
+# The interpreter and the application are owned by root, as in OpenHound core, so
+# the runtime user can run and read them but cannot change them. Only the default
+# log directory is writable.
 COPY --from=builder --chown=0:0 /home/nonroot/python /home/nonroot/python
-COPY --from=builder --chown=nonroot:nonroot /app /app
+COPY --from=builder --chown=0:0 /app /app
+COPY --from=builder --chown=nonroot:nonroot /app/logs /app/logs
 WORKDIR /app
 
 FROM base AS cli
