@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass, field as dc_field
 from datetime import datetime
 from typing import Any
@@ -9,6 +10,8 @@ from pydantic import ConfigDict, Field
 from openhound_okta.graph import OktaOwnedEdgePath
 from openhound_okta.kinds import edges as ek, nodes as nk
 from openhound_okta.main import app
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -69,10 +72,16 @@ class GroupAssignedApp(BaseAsset):
                 "application-group assignment conversion requires group lookup"
             )
         if not group_by_id(self.group_id):
-            raise ValueError(
-                "application-group assignment references uncollected Okta group "
-                f"{self.group_id} for application {self.id}"
+            # Okta can return an assignment for a group that its group listing
+            # omits. Dropping that one edge keeps the rest of the graph usable.
+            logger.warning(
+                "Skipping application-group assignment that references "
+                "uncollected Okta group %s for application %s",
+                self.group_id,
+                self.id,
+                extra={"resource": "group_assigned_apps", "phase": "convert"},
             )
+            return
 
         yield Edge(
             kind=ek.APP_ASSIGNMENT,
