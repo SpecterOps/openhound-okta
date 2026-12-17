@@ -386,7 +386,7 @@ def test_group_assignment_edge_contains_only_safe_assignment_provenance():
     assert "must-not-reach-the-graph" not in repr(edge.properties)
 
 
-def test_group_assignment_edge_fails_conversion_for_uncollected_group():
+def test_group_assignment_edge_is_skipped_for_uncollected_group(caplog):
     model = GroupAssignedApp(
         id="0oa-app",
         group_id="00g-missing",
@@ -396,8 +396,15 @@ def test_group_assignment_edge_fails_conversion_for_uncollected_group():
     )
     model._lookup = GroupLookup()
 
-    with pytest.raises(ValueError, match="references uncollected Okta group"):
-        list(model.edges)
+    with caplog.at_level("WARNING", logger="openhound_okta.models.group_assigned_apps"):
+        edges = list(model.edges)
+
+    assert edges == []
+    [record] = caplog.records
+    assert "00g-missing" in record.getMessage()
+    assert "0oa-app" in record.getMessage()
+    assert record.resource == "group_assigned_apps"
+    assert record.phase == "convert"
 
 
 def test_prechange_group_assignment_raw_row_remains_convertible():
